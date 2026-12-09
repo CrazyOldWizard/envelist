@@ -1,0 +1,110 @@
+{
+  "source": "design/Simple Note App.figcraft",
+  "original_path": "C:/Users/Public/Documents/Simple Note App.figcraft",
+  "source_sha256": "B8FCE6DC0BDCDFDC5CD64F101990BE6BF9DAD4DDD6EC1FFF2C12A25F7501A701",
+  "product_name": "Envelist",
+  "product_note": "The mock's rail wordmark reads 'Entries'. Envelist is the chosen product name; only the wordmark literal in src/screens/rail.rs diverges from the file.",
+  "pages": {
+    "00 · Design System": 2,
+    "01 · App": 232
+  },
+  "components": {
+    "Button": {
+      "node": 190,
+      "variants": "Style=Primary|Secondary|Ghost × State=Default|Hover|Disabled",
+      "file": "src/components/button.rs",
+      "symbol": "button"
+    },
+    "Checkbox": {
+      "node": 196,
+      "variants": "State=Unchecked|Hover|Checked",
+      "file": "src/components/checkbox.rs",
+      "symbol": "checkbox"
+    },
+    "Tab": {
+      "node": 204,
+      "variants": "State=Default|Hover|Active",
+      "file": "src/components/tab.rs",
+      "symbol": "tab"
+    },
+    "Input": {
+      "node": 215,
+      "variants": "State=Default|Focus",
+      "file": "src/components/input.rs",
+      "symbol": "field"
+    },
+    "Entry row": {
+      "node": 230,
+      "variants": "State=Todo|Hover|Done|Note",
+      "file": "src/components/entry_row.rs",
+      "symbol": "entry_row"
+    },
+    "Icon": {
+      "node": 262,
+      "variants": "Name=Todo|Notes|Archive|Reports|Settings|Plus|Restore|Menu|Search|Chevron|Check",
+      "file": "src/components/icon.rs",
+      "symbol": "Icon",
+      "lucide": {
+        "Todo": "list",
+        "Notes": "file-text",
+        "Archive": "archive",
+        "Reports": "chart-column",
+        "Settings": "settings",
+        "Plus": "plus",
+        "Restore": "rotate-ccw",
+        "Menu": "menu",
+        "Search": "search",
+        "Chevron": "chevron-down",
+        "Check": "check"
+      }
+    },
+    "Stat card": {
+      "node": 211,
+      "variants": "single component",
+      "file": "src/components/stat_card.rs",
+      "symbol": "stat_card"
+    }
+  },
+  "screens": {
+    "Todo": {
+      "node": 269,
+      "file": "src/screens/todo.rs"
+    },
+    "Notes": {
+      "node": 332,
+      "file": "src/screens/notes.rs"
+    },
+    "Archived": {
+      "node": 404,
+      "file": "src/screens/archived.rs"
+    },
+    "Reports": {
+      "node": 471,
+      "file": "src/screens/reports.rs"
+    },
+    "Entry states": {
+      "node": 578,
+      "file": "src/components/entry_row.rs"
+    },
+    "Empty states": {
+      "node": 605,
+      "file": "src/screens/empty_state.rs"
+    },
+    "Handoff": {
+      "node": 619,
+      "file": "README.md"
+    }
+  },
+  "tokens": {
+    "file": "src/theme.rs",
+    "collections": {
+      "Theme": "Color tokens, dark mode only",
+      "Sizes": "Space, Radius, Border, Icon"
+    },
+    "notes": [
+      "Text subtle resolves to #A0A6AF in the Theme collection; the handoff text's #80848E is stale and fails AA.",
+      "On primary, Focus, Accent, Success text and Danger text exist in the file and are implemented even though the handoff table omits them."
+    ]
+  },
+  "status": "hand-authored map; replace with connector output once FigCraft's MCP is attached"
+}

@@ -1,0 +1,23 @@
+[package]
+name = "envelist"
+version = "0.1.0"
+edition = "2024"
+description = "Envelist — a minimal local notes + todo desktop app"
+publish = false
+
+[dependencies]
+eframe = "0.38"
+egui = "0.38"
+egui_extras = { version = "0.38", features = ["svg"] }
+egui-lucide = "0.2.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", features = ["serde"] }
+dirs = "7"
+rfd = "0.18"
+uuid = { version = "1", features = ["v4"] }
+
+[profile.release]
+opt-level = 2
+lto = "thin"
+strip = true

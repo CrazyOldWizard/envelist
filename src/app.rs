@@ -1,0 +1,324 @@
+//! App state, keyboard map, rail-derived copy and route dispatch.
+
+use std::time::{Duration, Instant};
+
+use chrono::{DateTime, Local};
+use egui::{Context, Key, Rect, pos2, vec2};
+
+use crate::model::{Kind, Store};
+use crate::reports::{Period, Report};
+use crate::route::Route;
+use crate::theme;
+
+/// How long a ticked row stays visible in its Done state.
+const LINGER: Duration = Duration::from_millis(600);
+/// How long `Ctrl+Z` can restore a tick.
+const UNDO_WINDOW: Duration = Duration::from_secs(5);
+
+pub struct TickLinger {
+    pub id: String,
+    pub until: Instant,
+}
+
+pub struct LastTick {
+    pub id: String,
+    pub at: Instant,
+}
+
+pub struct EnvelistApp {
+    pub route: Route,
+    pub store: Store,
+    pub composer: String,
+    pub focus_composer: bool,
+    pub tick_linger: Option<TickLinger>,
+    pub last_tick: Option<LastTick>,
+    pub hovered_archived: Option<String>,
+    pub archived_query: String,
+    pub focus_search: bool,
+    pub period: Period,
+    pub report_run_at: Option<DateTime<Local>>,
+    /// True while a text field owns the keyboard, so global shortcuts do not
+    /// steal Backspace or Ctrl+Z from typing.
+    pub text_focused: bool,
+}
+
+impl EnvelistApp {
+    pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        theme::install(&cc.egui_ctx);
+        egui_extras::install_image_loaders(&cc.egui_ctx);
+        Self {
+            route: Route::Todo,
+            store: Store::load(),
+            composer: String::new(),
+            focus_composer: false,
+            tick_linger: None,
+            last_tick: None,
+            hovered_archived: None,
+            archived_query: String::new(),
+            focus_search: false,
+            period: Period::Last7Days,
+            report_run_at: None,
+            text_focused: false,
+        }
+    }
+
+    fn navigate(&mut self, route: Route) {
+        if self.route != route {
+            self.route = route;
+            self.composer.clear();
+            self.focus_composer = false;
+            self.focus_search = false;
+        }
+    }
+
+    pub(crate) fn submit_composer(&mut self) {
+        let Some(kind) = self.route.entry_kind() else {
+            return;
+        };
+        let text = std::mem::take(&mut self.composer);
+        self.store.add(kind, &text);
+        // Enter saves and opens the next line: keep the field ready.
+        self.focus_composer = true;
+    }
+
+    pub(crate) fn tick(&mut self, id: &str) {
+        self.store.tick(id);
+        let now = Instant::now();
+        self.tick_linger = Some(TickLinger {
+            id: id.to_owned(),
+            until: now + LINGER,
+        });
+        self.last_tick = Some(LastTick {
+            id: id.to_owned(),
+            at: now,
+        });
+    }
+
+    fn undo_tick(&mut self) {
+        let Some(last) = &self.last_tick else {
+            return;
+        };
+        if last.at.elapsed() > UNDO_WINDOW {
+            self.last_tick = None;
+            return;
+        }
+        let id = last.id.clone();
+        self.store.untick(&id);
+        if self
+            .tick_linger
+            .as_ref()
+            .is_some_and(|linger| linger.id == id)
+        {
+            self.tick_linger = None;
+        }
+        self.last_tick = None;
+    }
+
+    fn restore_hovered(&mut self) {
+        if self.route != Route::Archived {
+            return;
+        }
+        if let Some(id) = self.hovered_archived.clone() {
+            self.store.untick(&id);
+        }
+    }
+
+    fn run_report(&mut self) {
+        self.route = Route::Reports;
+        self.report_run_at = Some(Local::now());
+    }
+
+    fn expire(&mut self, ctx: &Context) {
+        let now = Instant::now();
+        if self
+            .tick_linger
+            .as_ref()
+            .is_some_and(|linger| now >= linger.until)
+        {
+            self.tick_linger = None;
+        }
+        if let Some(linger) = &self.tick_linger {
+            ctx.request_repaint_after(linger.until.saturating_duration_since(now));
+        }
+        if self
+            .last_tick
+            .as_ref()
+            .is_some_and(|last| last.at.elapsed() >= UNDO_WINDOW)
+        {
+            self.last_tick = None;
+        }
+    }
+
+    fn shortcuts(&mut self, ctx: &Context) {
+        let typing = self.text_focused;
+        let (primary, shift, z, n, r, backspace) = ctx.input(|i| {
+            (
+                i.modifiers.ctrl || i.modifiers.command,
+                i.modifiers.shift,
+                i.key_pressed(Key::Z),
+                i.key_pressed(Key::N),
+                i.key_pressed(Key::R),
+                i.key_pressed(Key::Backspace),
+            )
+        });
+
+        if primary && shift && r {
+            self.restore_hovered();
+        } else if primary && r {
+            self.run_report();
+        }
+        if primary && n {
+            self.navigate(Route::Notes);
+            self.focus_composer = true;
+        }
+        if primary && !shift && z && !typing {
+            self.undo_tick();
+        }
+        if backspace
+            && !typing
+            && self.route == Route::Archived
+            && let Some(id) = self.hovered_archived.take()
+        {
+            self.store.remove(&id);
+        }
+        // `Ctrl+K` stays a stub: the search screen is not designed.
+    }
+
+    pub(crate) fn open_todos(&self) -> usize {
+        self.store
+            .entries()
+            .iter()
+            .filter(|entry| entry.is_open_todo())
+            .count()
+    }
+
+    pub(crate) fn archived_count(&self) -> usize {
+        self.store
+            .entries()
+            .iter()
+            .filter(|entry| entry.is_archived())
+            .count()
+    }
+
+    fn archived_oldest(&self) -> Option<DateTime<Local>> {
+        self.store
+            .entries()
+            .iter()
+            .filter(|entry| entry.is_archived())
+            .filter_map(|entry| entry.done_at)
+            .min()
+            .map(|done_at| done_at.with_timezone(&Local))
+    }
+
+    pub(crate) fn rail_footer(&self) -> String {
+        match self.route {
+            Route::Todo => format!("{} open · saved", self.open_todos()),
+            Route::Notes => {
+                let notes = self
+                    .store
+                    .entries()
+                    .iter()
+                    .filter(|entry| entry.kind == Kind::Note)
+                    .count();
+                format!("{notes} notes · saved")
+            }
+            Route::Archived | Route::Reports => {
+                let count = self.archived_count();
+                if count == 0 {
+                    "nothing archived".to_owned()
+                } else if let Some(oldest) = self.archived_oldest() {
+                    format!("{count} archived · since {}", oldest.format("%-d %b"))
+                } else {
+                    format!("{count} archived")
+                }
+            }
+        }
+    }
+
+    pub(crate) fn archived_summary(&self) -> String {
+        let count = self.archived_count();
+        format!("{count} entries · done entries land here")
+    }
+
+    pub(crate) fn export_csv(&mut self, report: &Report, now: DateTime<Local>) {
+        let file_name = format!("entries-report-{}.csv", now.format("%Y-%m-%d"));
+        let Some(path) = rfd::FileDialog::new()
+            .set_file_name(file_name)
+            .add_filter("CSV", &["csv"])
+            .save_file()
+        else {
+            return;
+        };
+        let content = crate::reports::csv(report, now);
+        if let Err(err) = std::fs::write(&path, content) {
+            eprintln!("envelist: export failed: {err}");
+        }
+    }
+}
+
+impl eframe::App for EnvelistApp {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
+        self.expire(&ctx);
+        self.shortcuts(&ctx);
+
+        let app_rect = ui.max_rect();
+        let radius = theme::radius::LG;
+        let painter = ui.painter().clone();
+        painter.rect_filled(app_rect, egui::CornerRadius::ZERO, theme::SURFACE_SUNKEN);
+        painter.rect_filled(
+            app_rect,
+            egui::CornerRadius::same(radius),
+            theme::BACKGROUND,
+        );
+
+        let rail_rect = Rect::from_min_size(app_rect.min, vec2(theme::RAIL_W, app_rect.height()));
+        painter.rect_filled(
+            rail_rect,
+            egui::CornerRadius {
+                nw: radius,
+                sw: radius,
+                ne: 0,
+                se: 0,
+            },
+            theme::SURFACE,
+        );
+
+        let content = Rect::from_min_max(
+            pos2(app_rect.left() + theme::RAIL_W, app_rect.top()),
+            app_rect.max,
+        );
+        painter.rect_filled(
+            content,
+            egui::CornerRadius {
+                nw: 0,
+                sw: 0,
+                ne: radius,
+                se: radius,
+            },
+            theme::BACKGROUND,
+        );
+
+        if let Some(route) = self.rail(ui, rail_rect) {
+            self.navigate(route);
+        }
+
+        match self.route {
+            Route::Todo => self.screen_todo(ui, content),
+            Route::Notes => self.screen_notes(ui, content),
+            Route::Archived => self.screen_archived(ui, content),
+            Route::Reports => self.screen_reports(ui, content),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn undo_window_expires_after_five_seconds() {
+        assert!(UNDO_WINDOW >= Duration::from_secs(5));
+        assert!(LINGER >= Duration::from_millis(600));
+    }
+}

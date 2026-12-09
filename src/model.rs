@@ -130,6 +130,24 @@ impl Store {
         self.save();
     }
 
+    /// Replaces an entry's text. Blank text is rejected so editing can never
+    /// silently empty an entry; the caller keeps the old text in that case.
+    pub fn set_text(&mut self, id: &str, text: &str) -> bool {
+        let text = text.trim();
+        if text.is_empty() {
+            return false;
+        }
+        if let Some(entry) = self.find_mut(id) {
+            if entry.text == text {
+                return true;
+            }
+            entry.text = text.to_owned();
+            self.save();
+            return true;
+        }
+        false
+    }
+
     pub fn remove(&mut self, id: &str) {
         self.doc.entries.retain(|entry| entry.id != id);
         self.save();
@@ -189,6 +207,11 @@ fn parse_document(raw: &str, path: &Path) -> Document {
 }
 
 pub fn data_path() -> PathBuf {
+    // Tests and portable setups can point the store elsewhere; nothing else in
+    // the app reads this variable.
+    if let Some(dir) = std::env::var_os("ENVELIST_DATA_DIR") {
+        return PathBuf::from(dir).join("envelist.json");
+    }
     store_dir(dirs::document_dir(), dirs::data_dir()).join("envelist.json")
 }
 
@@ -241,6 +264,17 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("envelist-test-{name}-{unique}"));
         fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn env_override_wins_over_documents() {
+        // SAFETY: single-threaded test that restores the variable immediately.
+        unsafe { std::env::set_var("ENVELIST_DATA_DIR", "C:/tmp/envelist-test") };
+        assert_eq!(
+            data_path(),
+            PathBuf::from("C:/tmp/envelist-test").join("envelist.json")
+        );
+        unsafe { std::env::remove_var("ENVELIST_DATA_DIR") };
     }
 
     #[test]

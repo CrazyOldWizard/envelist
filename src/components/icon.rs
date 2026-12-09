@@ -22,6 +22,8 @@ pub enum Icon {
     Search,
     Chevron,
     Check,
+    Edit,
+    Delete,
 }
 
 impl Icon {
@@ -38,6 +40,8 @@ impl Icon {
             Icon::Search => Lucide::Search,
             Icon::Chevron => Lucide::ChevronDown,
             Icon::Check => Lucide::Check,
+            Icon::Edit => Lucide::Pencil,
+            Icon::Delete => Lucide::Trash,
         }
     }
 

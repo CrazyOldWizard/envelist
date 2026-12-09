@@ -17,10 +17,8 @@ fn main() -> eframe::Result<()> {
     let mut viewport = egui::ViewportBuilder::default()
         .with_title("Envelist")
         .with_inner_size([APP_W, APP_H])
-        .with_min_inner_size([APP_W, APP_H])
-        .with_max_inner_size([APP_W, APP_H])
-        .with_resizable(false)
-        .with_maximize_button(false);
+        .with_min_inner_size([720.0, 480.0])
+        .with_resizable(true);
 
     if let Ok(icon) =
         eframe::icon_data::from_png_bytes(include_bytes!("../assets/icons/envelist-256.png"))

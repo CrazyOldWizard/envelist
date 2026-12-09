@@ -25,6 +25,14 @@ pub struct LastTick {
     pub at: Instant,
 }
 
+pub struct EditState {
+    pub id: String,
+    pub buffer: String,
+    /// Set for the first frame so the field can take focus without treating
+    /// that as "clicked away".
+    pub focus: bool,
+}
+
 pub struct EnvelistApp {
     pub route: Route,
     pub store: Store,
@@ -32,7 +40,9 @@ pub struct EnvelistApp {
     pub focus_composer: bool,
     pub tick_linger: Option<TickLinger>,
     pub last_tick: Option<LastTick>,
-    pub hovered_archived: Option<String>,
+    pub hovered_row: Option<String>,
+    pub editing: Option<EditState>,
+    pub confirming: Option<String>,
     pub archived_query: String,
     pub focus_search: bool,
     pub period: Period,
@@ -53,7 +63,9 @@ impl EnvelistApp {
             focus_composer: false,
             tick_linger: None,
             last_tick: None,
-            hovered_archived: None,
+            hovered_row: None,
+            editing: None,
+            confirming: None,
             archived_query: String::new(),
             focus_search: false,
             period: Period::Last7Days,
@@ -68,6 +80,53 @@ impl EnvelistApp {
             self.composer.clear();
             self.focus_composer = false;
             self.focus_search = false;
+            self.editing = None;
+            self.confirming = None;
+            self.hovered_row = None;
+        }
+    }
+
+    pub(crate) fn start_edit(&mut self, id: &str, text: &str) {
+        self.confirming = None;
+        self.editing = Some(EditState {
+            id: id.to_owned(),
+            buffer: text.to_owned(),
+            focus: true,
+        });
+    }
+
+    pub(crate) fn save_edit(&mut self) {
+        if let Some(edit) = self.editing.take() {
+            self.store.set_text(&edit.id, &edit.buffer);
+        }
+    }
+
+    pub(crate) fn cancel_edit(&mut self) {
+        self.editing = None;
+    }
+
+    pub(crate) fn request_delete(&mut self, id: &str) {
+        self.editing = None;
+        self.confirming = Some(id.to_owned());
+    }
+
+    pub(crate) fn delete_entry(&mut self, id: &str) {
+        self.store.remove(id);
+        if self.confirming.as_deref() == Some(id) {
+            self.confirming = None;
+        }
+        if self.editing.as_ref().is_some_and(|edit| edit.id == id) {
+            self.editing = None;
+        }
+        if self.last_tick.as_ref().is_some_and(|tick| tick.id == id) {
+            self.last_tick = None;
+        }
+        if self
+            .tick_linger
+            .as_ref()
+            .is_some_and(|linger| linger.id == id)
+        {
+            self.tick_linger = None;
         }
     }
 
@@ -118,7 +177,7 @@ impl EnvelistApp {
         if self.route != Route::Archived {
             return;
         }
-        if let Some(id) = self.hovered_archived.clone() {
+        if let Some(id) = self.hovered_row.clone() {
             self.store.untick(&id);
         }
     }
@@ -177,9 +236,9 @@ impl EnvelistApp {
         if backspace
             && !typing
             && self.route == Route::Archived
-            && let Some(id) = self.hovered_archived.take()
+            && let Some(id) = self.hovered_row.clone()
         {
-            self.store.remove(&id);
+            self.request_delete(&id);
         }
         // `Ctrl+K` stays a stub: the search screen is not designed.
     }

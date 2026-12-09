@@ -45,23 +45,32 @@ pub fn topbar(ui: &Ui, content: Rect, title: &str, summary: &str, hint: &str) {
         theme::SUMMARY.line,
         theme::TEXT_SUBTLE,
     );
-    text::draw(
-        painter,
-        Rect::from_min_max(
-            pos2((right - 320.0).max(left), top),
-            pos2(right, top + 48.0),
-        ),
-        Align2::RIGHT_CENTER,
-        &hint_spec,
-        hint,
-    );
+    // Below this width the hint would collide with the title block.
+    if content.width() >= 640.0 {
+        text::draw(
+            painter,
+            Rect::from_min_max(
+                pos2((right - 320.0).max(left), top),
+                pos2(right, top + 48.0),
+            ),
+            Align2::RIGHT_CENTER,
+            &hint_spec,
+            hint,
+        );
+    }
 }
 
-/// The list well under the divider: 724 wide at 1000 px, `y` from the content top.
-pub fn list_rect(content: Rect, y: f32, height: f32) -> Rect {
+/// The list well under the divider. Its height follows the window: everything
+/// between `y` and the bottom hint bar.
+pub fn list_rect(content: Rect, y: f32) -> Rect {
+    let top = content.top() + y;
+    let bottom = content.bottom() - theme::CONTENT_PAD_Y - 16.0 - space::S16;
     Rect::from_min_size(
-        pos2(content.left() + theme::CONTENT_PAD_X, content.top() + y),
-        vec2(content.width() - theme::CONTENT_PAD_X * 2.0, height),
+        pos2(content.left() + theme::CONTENT_PAD_X, top),
+        vec2(
+            content.width() - theme::CONTENT_PAD_X * 2.0,
+            (bottom - top).max(0.0),
+        ),
     )
 }
 

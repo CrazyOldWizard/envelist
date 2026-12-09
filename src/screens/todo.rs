@@ -4,7 +4,7 @@ use chrono::{DateTime, Local, Utc};
 use egui::{Rect, Ui};
 
 use crate::app::EnvelistApp;
-use crate::components::entry_row::{self, RowSpec};
+use crate::components::entry_row::{self, RowActions, RowSpec};
 use crate::components::icon::Icon;
 use crate::route::Route;
 use crate::screens::{chrome, empty_state};
@@ -31,7 +31,7 @@ impl EnvelistApp {
         chrome::divider(ui, content, content.top() + 136.0);
 
         let rows = self.todo_rows(now);
-        let area = chrome::list_rect(content, 153.0, 475.0);
+        let area = chrome::list_rect(content, 153.0);
 
         if rows.is_empty() {
             empty_state::empty_state(
@@ -42,35 +42,115 @@ impl EnvelistApp {
                 "Add your first entry above. Enter saves it and opens the next line.",
             );
         } else {
+            let confirming = self.confirming.clone();
+            let mut editing = self.editing.take();
+            let mut hovered = None;
             let mut ticked = None;
+            let mut start = None;
+            let mut ask_delete = None;
+            let mut confirmed = None;
+            let mut cancelled = false;
+            let mut saved = false;
+            let mut abandoned = false;
+
             chrome::list(ui, area, "todo-list", |ui| {
                 for row in &rows {
-                    let outcome = entry_row::entry_row(
-                        ui,
-                        ("todo", row.id.as_str()),
-                        RowSpec {
-                            text: &row.text,
-                            meta: &row.meta,
-                            checkbox: true,
-                            done: row.done,
-                            hover_fill: !row.done,
-                            restore: false,
-                        },
-                    );
-                    if outcome.ticked() && !row.done {
-                        ticked = Some(row.id.clone());
+                    if confirming.as_deref() == Some(row.id.as_str()) {
+                        let outcome = entry_row::confirm_row(
+                            ui,
+                            ("confirm", row.id.as_str()),
+                            "Delete this entry permanently?",
+                        );
+                        if outcome.delete {
+                            confirmed = Some(row.id.clone());
+                        }
+                        if outcome.cancel {
+                            cancelled = true;
+                        }
+                    } else if let Some(edit) = editing.as_mut().filter(|e| e.id == row.id) {
+                        let focus = edit.focus;
+                        edit.focus = false;
+                        let outcome = entry_row::editing_row(
+                            ui,
+                            ("edit", row.id.as_str()),
+                            &mut edit.buffer,
+                            &row.text,
+                            focus,
+                        );
+                        if outcome.cancel {
+                            abandoned = true;
+                        } else if outcome.submit || (!focus && !outcome.focused) {
+                            saved = true;
+                        }
+                    } else {
+                        let outcome = entry_row::display_row(
+                            ui,
+                            ("todo", row.id.as_str()),
+                            RowSpec {
+                                text: &row.text,
+                                meta: &row.meta,
+                                checkbox: true,
+                                done: row.done,
+                                hover_fill: !row.done,
+                                actions: RowActions {
+                                    edit: true,
+                                    delete: true,
+                                    restore: false,
+                                },
+                            },
+                        );
+                        if outcome.hovered {
+                            hovered = Some(row.id.clone());
+                        }
+                        if outcome.ticked && !row.done {
+                            ticked = Some(row.id.clone());
+                        }
+                        if outcome.edit || outcome.double_clicked {
+                            start = Some((row.id.clone(), row.text.clone()));
+                        }
+                        if outcome.delete {
+                            ask_delete = Some(row.id.clone());
+                        }
                     }
                 }
             });
+
+            self.editing = editing;
+            self.hovered_row = hovered;
+            if let Some(id) = confirmed {
+                self.delete_entry(&id);
+            }
+            if cancelled {
+                self.confirming = None;
+            }
+            if let Some((id, text)) = start {
+                self.start_edit(&id, &text);
+            }
+            if let Some(id) = ask_delete {
+                self.request_delete(&id);
+            }
+            if saved {
+                self.save_edit();
+            }
+            if abandoned {
+                self.cancel_edit();
+            }
             if let Some(id) = ticked {
                 self.tick(&id);
             }
         }
 
+        if self.editing.is_some() {
+            self.text_focused = true;
+        }
+
         chrome::bottom_hint(
             ui,
             content,
-            &format!("Enter saves · {}Z undo tick", crate::platform::MOD),
+            &format!(
+                "Enter saves · {}Z undo tick · double-click to edit",
+                crate::platform::MOD
+            ),
             self.store.last_error(),
         );
     }

@@ -4,8 +4,9 @@ A minimal, local-only notes and todo desktop app. Plain-text entries, a checkbox
 when you need one, an archive that fills itself as you tick things off, and a
 small report on what you finished.
 
-Rust + [`eframe`/`egui`](https://github.com/emilk/egui), one native window at
-1000×680, dark theme only. No accounts, no network, no sync.
+Rust + [`eframe`/`egui`](https://github.com/emilk/egui), one native window that
+opens at 1000×680 and resizes down to 720×480. Dark theme only. No accounts, no
+network, no sync.
 
 | Todo | Notes |
 |---|---|
@@ -40,11 +41,16 @@ The left rail is the only navigation; there are four routes.
   shows as done for about 600 ms, then leaves the list. `Ctrl+Z` within five
   seconds brings it back.
 - **Notes** — plain text rows, no checkbox, relative timestamps.
-- **Archived** — done todos, read-only, newest first. A restore button appears
-  on hover; `Backspace` deletes the hovered row for good. The search field
-  filters the archive.
+- **Archived** — done todos, newest first. Restore puts one back in Todo. The
+  search field filters the archive.
 - **Reports** — four counters over the last 7 days, 30 days or all time, a
   completed-per-day chart, and CSV export of the current report.
+
+Long entries wrap and their row grows to fit, so nothing is ever cut off.
+
+Every row can be **edited** (double-click it, or use the pencil that appears on
+hover) and **deleted** (the trash icon, confirmed inline in the row). Editing
+happens in place: `Enter` saves, `Esc` cancels, clicking away saves.
 
 Archiving is derived, not stored: a todo appears under Archived because its
 `done` flag is set. Ticking never destroys anything, and restoring is just the
@@ -62,14 +68,16 @@ id · text · kind: todo | note · done · created_at · done_at
 
 | Key | Action |
 |---|---|
-| `Enter` | Save the entry and open the next line |
-| `Esc` | Close the composer |
+| `Enter` | Save the entry (composer or inline edit) and open the next line |
+| `Esc` | Close the composer, or cancel an inline edit |
 | `Ctrl+Z` | Undo the last tick, within five seconds |
 | `Ctrl+N` | New note — jumps to Notes and focuses the composer |
 | `Ctrl+R` | Run the report — jumps to Reports and refreshes it |
 | `Ctrl+Shift+R` | Restore the hovered archived row |
-| `Backspace` | Delete the hovered archived row permanently |
+| `Backspace` | Ask to delete the hovered archived row |
 | `Ctrl+K` | Search — reserved; the search screen is not built yet |
+
+Hovering any row reveals its actions: restore (Archived), edit, and delete.
 
 On macOS the hints read `⌘` and `⌫`; the same bindings work on both platforms.
 
@@ -79,6 +87,10 @@ On macOS the hints read `⌘` and `⌫`; the same bindings work on both platform
 `C:\Users\<you>\Documents\Envelist\envelist.json`, and the same folder inside your
 home directory on macOS and Linux. If no Documents folder can be found it falls
 back to the platform's app-data directory.
+
+Set `ENVELIST_DATA_DIR` to keep the store somewhere else (a portable setup, or a
+throwaway folder for testing); the app then reads and writes
+`$ENVELIST_DATA_DIR/envelist.json`.
 
 Writes are atomic (temp file + rename) after every change. Keeping the file in
 Documents means whatever backs that folder up — including OneDrive or iCloud
@@ -178,7 +190,10 @@ build never reads it.
   the Rust file that implements it.
 - The seven components in `src/components` correspond one-to-one with the design
   set: Button (3 styles × 3 states), Checkbox (3 states), Input (2), Tab (3),
-  Entry row (4), Icon (Lucide, 16 px, 1.5 px stroke) and Stat card.
+  Entry row (4 states, plus inline edit and delete confirmation), Icon (Lucide,
+  16 px, 1.5 px stroke) and Stat card. The row grew two hover actions (edit,
+  delete) and a variable height for wrapped text, which the design set does not
+  cover.
 - The design's `Text subtle` token is `#A0A6AF`, not the `#80848E` from some
   older Discord-derived palettes; the latter measures 3.38:1 on the background
   and would fail the contrast rule the app holds itself to.
@@ -187,10 +202,10 @@ build never reads it.
 
 - Text tokens are asserted against WCAG AA (4.5:1) in `theme::tests`.
 - Focused controls draw a 2 px focus ring.
-- Hit areas grow to 44 px where the fixed 1000×680 layout allows it: buttons
-  and 38 px rows reach 44 px tall, the 18 px checkbox reaches 44 px wide inside
-  its row. Tabs are 204×40 (36 px plus the 4 px gap) because 44 px would
-  overlap the neighbouring tab.
+- Hit areas grow to 44 px where the layout allows it: buttons and 38 px rows
+  reach 44 px tall, the 18 px checkbox reaches 44 px wide inside its row. Tabs
+  are 204×40 (36 px plus the 4 px gap) because 44 px would overlap the
+  neighbouring tab.
 - Icons are Lucide outlines at 16 px / 1.5 px stroke. No emoji, no hand-drawn
   paths.
 
@@ -199,9 +214,9 @@ build never reads it.
 - The `Ctrl+K` search screen. The shortcut is specified in the design but the
   screen is not.
 - Empty states for Notes and Reports (only Todo and Archived are designed).
-- A confirmation dialog for permanent deletion.
 - Installers (Inno Setup, `.dmg`, `.deb`) and code signing.
-- Mobile or responsive layouts — the window is fixed-size by design.
+- Mobile layouts. The window is resizable down to 720×480; below that the four
+  stat cards stop fitting side by side.
 
 ## Releasing
 

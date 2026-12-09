@@ -1,11 +1,11 @@
-//! Archived route: read-only rows, restore on hover, permanent delete by key.
+//! Archived route: read-only rows, restore and delete on hover.
 //! Archiving is derived from `done`; this screen only filters by it.
 
 use chrono::Local;
 use egui::{Rect, Ui};
 
 use crate::app::EnvelistApp;
-use crate::components::entry_row::{self, RowSpec};
+use crate::components::entry_row::{self, RowActions, RowSpec};
 use crate::components::icon::Icon;
 use crate::route::Route;
 use crate::screens::{chrome, empty_state};
@@ -33,8 +33,7 @@ impl EnvelistApp {
         chrome::divider(ui, content, content.top() + 136.0);
 
         let rows = self.archived_rows(now);
-        let area = chrome::list_rect(content, 153.0, 475.0);
-        self.hovered_archived = None;
+        let area = chrome::list_rect(content, 153.0);
 
         if rows.is_empty() {
             if total == 0 {
@@ -55,41 +54,113 @@ impl EnvelistApp {
                 );
             }
         } else {
+            let confirming = self.confirming.clone();
+            let mut editing = self.editing.take();
             let mut hovered = None;
             let mut restore = None;
+            let mut start = None;
+            let mut ask_delete = None;
+            let mut confirmed = None;
+            let mut cancelled = false;
+            let mut saved = false;
+            let mut abandoned = false;
+
             chrome::list(ui, area, "archived-list", |ui| {
                 for row in &rows {
-                    let outcome = entry_row::entry_row(
-                        ui,
-                        ("archived", row.id.as_str()),
-                        RowSpec {
-                            text: &row.text,
-                            meta: &row.meta,
-                            checkbox: false,
-                            done: true,
-                            hover_fill: true,
-                            restore: true,
-                        },
-                    );
-                    if outcome.row.hovered() {
-                        hovered = Some(row.id.clone());
-                    }
-                    if outcome.restored() {
-                        restore = Some(row.id.clone());
+                    if confirming.as_deref() == Some(row.id.as_str()) {
+                        let outcome = entry_row::confirm_row(
+                            ui,
+                            ("confirm", row.id.as_str()),
+                            "Delete this entry permanently?",
+                        );
+                        if outcome.delete {
+                            confirmed = Some(row.id.clone());
+                        }
+                        if outcome.cancel {
+                            cancelled = true;
+                        }
+                    } else if let Some(edit) = editing.as_mut().filter(|e| e.id == row.id) {
+                        let focus = edit.focus;
+                        edit.focus = false;
+                        let outcome = entry_row::editing_row(
+                            ui,
+                            ("edit", row.id.as_str()),
+                            &mut edit.buffer,
+                            &row.text,
+                            focus,
+                        );
+                        if outcome.cancel {
+                            abandoned = true;
+                        } else if outcome.submit || (!focus && !outcome.focused) {
+                            saved = true;
+                        }
+                    } else {
+                        let outcome = entry_row::display_row(
+                            ui,
+                            ("archived", row.id.as_str()),
+                            RowSpec {
+                                text: &row.text,
+                                meta: &row.meta,
+                                checkbox: false,
+                                done: true,
+                                hover_fill: true,
+                                actions: RowActions {
+                                    edit: true,
+                                    delete: true,
+                                    restore: true,
+                                },
+                            },
+                        );
+                        if outcome.hovered {
+                            hovered = Some(row.id.clone());
+                        }
+                        if outcome.restore {
+                            restore = Some(row.id.clone());
+                        }
+                        if outcome.edit || outcome.double_clicked {
+                            start = Some((row.id.clone(), row.text.clone()));
+                        }
+                        if outcome.delete {
+                            ask_delete = Some(row.id.clone());
+                        }
                     }
                 }
             });
-            self.hovered_archived = hovered;
+
+            self.editing = editing;
+            self.hovered_row = hovered;
+            if let Some(id) = confirmed {
+                self.delete_entry(&id);
+            }
+            if cancelled {
+                self.confirming = None;
+            }
+            if let Some((id, text)) = start {
+                self.start_edit(&id, &text);
+            }
+            if let Some(id) = ask_delete {
+                self.request_delete(&id);
+            }
+            if saved {
+                self.save_edit();
+            }
+            if abandoned {
+                self.cancel_edit();
+            }
             if let Some(id) = restore {
                 self.store.untick(&id);
             }
+        }
+
+        if self.editing.is_some() {
+            self.text_focused = true;
         }
 
         chrome::bottom_hint(
             ui,
             content,
             &format!(
-                "{}Shift+R restore · {} delete permanently",
+                "{}Shift+R restore · {} delete permanently · double-click to edit",
                 crate::platform::MOD,
                 crate::platform::DELETE
             ),

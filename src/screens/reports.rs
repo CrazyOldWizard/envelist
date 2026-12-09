@@ -84,23 +84,56 @@ impl EnvelistApp {
 
         let report = reports::build(self.store.entries(), self.period, now);
 
-        let cards_top = content.top() + 155.0;
-        for (index, (label, value, meta, tone)) in cards(&report).into_iter().enumerate() {
-            let rect = Rect::from_min_size(
-                pos2(
-                    left + index as f32 * (theme::STAT_CARD_W + space::S12),
-                    cards_top,
-                ),
-                vec2(theme::STAT_CARD_W, theme::STAT_CARD_H),
-            );
-            stat_card::stat_card(ui, rect, label, &value, &meta, tone);
-        }
-
-        let card = Rect::from_min_size(
-            pos2(left, content.top() + 259.0),
-            vec2(width, theme::CHART_CARD_H),
+        let gap = space::S12;
+        let four_across = theme::STAT_CARD_W * 4.0 + gap * 3.0;
+        let (columns, card_w) = if width >= four_across {
+            (4usize, theme::STAT_CARD_W)
+        } else if width >= theme::STAT_CARD_W * 2.0 + gap {
+            (2, (width - gap) / 2.0)
+        } else {
+            (1, width)
+        };
+        let rows = 4_usize.div_ceil(columns);
+        let cards_h = rows as f32 * theme::STAT_CARD_H + (rows as f32 - 1.0) * gap;
+        // Everything below the divider, scrolled when the window is short.
+        let body_top = content.top() + 155.0;
+        let hint_top = content.bottom() - theme::CONTENT_PAD_Y - 16.0 - space::S16;
+        let body = Rect::from_min_max(
+            pos2(left, body_top),
+            pos2(left + width, hint_top.max(body_top)),
         );
-        chart_card(ui, card, &report, now.date_naive());
+        let needed = cards_h + space::S4 + theme::CHART_CARD_H;
+
+        let mut child = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(body)
+                .layout(egui::Layout::top_down(egui::Align::Min)),
+        );
+        egui::ScrollArea::vertical()
+            .id_salt("reports-body")
+            .auto_shrink([false, false])
+            .show(&mut child, |ui| {
+                let origin = ui.cursor().min;
+                ui.allocate_exact_size(vec2(body.width(), needed), egui::Sense::hover());
+                let cards_top = origin.y;
+                for (index, (label, value, meta, tone)) in cards(&report).into_iter().enumerate() {
+                    let column = index % columns;
+                    let row = index / columns;
+                    let rect = Rect::from_min_size(
+                        pos2(
+                            origin.x + column as f32 * (card_w + gap),
+                            cards_top + row as f32 * (theme::STAT_CARD_H + gap),
+                        ),
+                        vec2(card_w, theme::STAT_CARD_H),
+                    );
+                    stat_card::stat_card(ui, rect, label, &value, &meta, tone);
+                }
+                let card = Rect::from_min_size(
+                    pos2(origin.x, cards_top + cards_h + space::S4),
+                    vec2(width, theme::CHART_CARD_H),
+                );
+                chart_card(ui, card, &report, now.date_naive());
+            });
 
         chrome::bottom_hint(
             ui,

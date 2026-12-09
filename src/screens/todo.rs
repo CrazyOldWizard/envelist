@@ -25,7 +25,7 @@ impl EnvelistApp {
             content,
             Route::Todo.title(),
             &self.todo_summary(now),
-            "Ctrl+K search",
+            &format!("{}K search", crate::platform::MOD),
         );
         self.composer_row(ui, content, Route::Todo);
         chrome::divider(ui, content, content.top() + 136.0);
@@ -70,7 +70,7 @@ impl EnvelistApp {
         chrome::bottom_hint(
             ui,
             content,
-            "Enter saves · Ctrl+Z undo tick",
+            &format!("Enter saves · {}Z undo tick", crate::platform::MOD),
             self.store.last_error(),
         );
     }

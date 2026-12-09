@@ -18,6 +18,36 @@ The binary is `target/release/envelist.exe`. Requires Rust stable with the MSVC
 toolchain (Windows). The window is fixed at 1000×680 with native decorations and
 cannot be resized.
 
+## Downloads
+
+Prebuilt binaries come from GitHub Releases; `.github/workflows/release.yml`
+builds them whenever a `v*` tag is pushed.
+
+| Platform | Asset | Notes |
+|---|---|---|
+| Windows | `envelist-<version>-windows-x64.zip` | `envelist.exe` + README; no install, no admin rights |
+| Linux | `envelist-<version>-linux-x86_64.tar.gz` | binary + README; uses the system's X11/Wayland/GL libraries |
+| Linux | `envelist-<version>-linux-x86_64.AppImage` | single file: `chmod +x` and run |
+| macOS | `envelist-<version>-macos-universal.zip` | `Envelist.app`, Apple Silicon + Intel |
+
+None of the builds are code-signed:
+
+- **Windows** may show SmartScreen on first run — *More info → Run anyway*.
+- **macOS** Gatekeeper will refuse an unsigned download — right-click the app →
+  *Open*, or `xattr -dr com.apple.quarantine Envelist.app`.
+- Signing/notarization can be added later without changing how the assets are built.
+
+## Cutting a release
+
+1. Bump `version` in `Cargo.toml`.
+2. Commit, then tag `v<version>` and push the tag.
+3. The Release workflow builds all three platforms and opens a **draft** release;
+   review it and publish when you are happy.
+
+The workflow rejects a tag that does not match the Cargo version.
+`workflow_dispatch` runs the same builds without creating a release, which is
+handy for checking the pipeline.
+
 ## Routes
 
 The left rail is the only navigation.
@@ -49,8 +79,17 @@ Nothing is destroyed by ticking, and restoring is the inverse of ticking.
 
 ## Where data lives
 
-`%APPDATA%\Envelist\envelist.json` (`dirs::data_dir()`), written atomically after
-every change. The file is a plain `{ version, entries }` document:
+`Documents\Envelist\envelist.json` — on Windows typically
+`C:\Users\<you>\Documents\Envelist\envelist.json`, and the same folder inside
+your home directory on macOS and Linux. It falls back to the platform's app-data
+folder only when no Documents folder can be found, and to the working directory
+as a last resort. Written atomically after every change.
+
+Keeping the store in Documents means whatever backs that folder up (including
+OneDrive or iCloud Drive) also backs up your entries. macOS asks once for
+permission to access Documents. The app itself never syncs or touches the network.
+
+The file is a plain `{ version, entries }` document:
 
 ```json
 {

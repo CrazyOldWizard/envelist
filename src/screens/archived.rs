@@ -27,7 +27,7 @@ impl EnvelistApp {
             content,
             Route::Archived.title(),
             &self.archived_summary(),
-            "Ctrl+K to search",
+            &format!("{}K to search", crate::platform::MOD),
         );
         self.search_row(ui, content);
         chrome::divider(ui, content, content.top() + 136.0);
@@ -88,7 +88,11 @@ impl EnvelistApp {
         chrome::bottom_hint(
             ui,
             content,
-            "Ctrl+Shift+R restore · Backspace delete permanently",
+            &format!(
+                "{}Shift+R restore · {} delete permanently",
+                crate::platform::MOD,
+                crate::platform::DELETE
+            ),
             self.store.last_error(),
         );
     }

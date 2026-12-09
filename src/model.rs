@@ -189,8 +189,18 @@ fn parse_document(raw: &str, path: &Path) -> Document {
 }
 
 pub fn data_path() -> PathBuf {
-    let base = dirs::data_dir().unwrap_or_else(|| PathBuf::from("."));
-    base.join("Envelist").join("envelist.json")
+    store_dir(dirs::document_dir(), dirs::data_dir()).join("envelist.json")
+}
+
+/// Notes live in the user's Documents folder so they are easy to find and get
+/// picked up by whatever backs that folder up. Fall back to the app-data dir
+/// when a platform has no Documents folder, and to the working directory as a
+/// last resort.
+fn store_dir(documents: Option<PathBuf>, app_data: Option<PathBuf>) -> PathBuf {
+    documents
+        .or(app_data)
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join("Envelist")
 }
 
 #[cfg(test)]
@@ -231,6 +241,18 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("envelist-test-{name}-{unique}"));
         fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn store_prefers_documents_then_falls_back() {
+        let docs = PathBuf::from("C:/Users/x/Documents");
+        let data = PathBuf::from("C:/Users/x/AppData/Roaming");
+        assert_eq!(
+            store_dir(Some(docs.clone()), Some(data.clone())),
+            docs.join("Envelist")
+        );
+        assert_eq!(store_dir(None, Some(data.clone())), data.join("Envelist"));
+        assert_eq!(store_dir(None, None), PathBuf::from(".").join("Envelist"));
     }
 
     #[test]

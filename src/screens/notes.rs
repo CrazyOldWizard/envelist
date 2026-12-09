@@ -23,7 +23,7 @@ impl EnvelistApp {
             content,
             Route::Notes.title(),
             &self.notes_summary(now),
-            "Ctrl+N new note",
+            &format!("{}N new note", crate::platform::MOD),
         );
         self.composer_row(ui, content, Route::Notes);
         chrome::divider(ui, content, content.top() + 136.0);
@@ -52,7 +52,7 @@ impl EnvelistApp {
         chrome::bottom_hint(
             ui,
             content,
-            "Enter saves · Ctrl+N new note",
+            &format!("Enter saves · {}N new note", crate::platform::MOD),
             self.store.last_error(),
         );
     }

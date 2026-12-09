@@ -5,4 +5,7 @@
 *.json text eol=lf
 *.gitignore text eol=lf
 *.ttf binary
+*.png binary
+*.ico binary
+*.icns binary
 *.figcraft binary

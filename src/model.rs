@@ -72,18 +72,12 @@ pub struct Store {
 impl Store {
     pub fn load() -> Self {
         let path = data_path();
-        let legacy = legacy_data_path();
-        let (doc, migrated) = read_document(&path, &legacy);
         let mut store = Self {
-            doc,
+            doc: load_document(&path),
             path,
             last_error: None,
         };
         store.sort();
-        if migrated {
-            // Copy forward into the Envelist folder; the old file is left untouched.
-            store.save();
-        }
         store
     }
 
@@ -173,16 +167,13 @@ impl Store {
     }
 }
 
-fn read_document(path: &Path, legacy: &Path) -> (Document, bool) {
+fn load_document(path: &Path) -> Document {
     match fs::read_to_string(path) {
-        Ok(raw) => (parse_document(&raw, path), false),
-        Err(err) if err.kind() == io::ErrorKind::NotFound => match fs::read_to_string(legacy) {
-            Ok(raw) => (parse_document(&raw, legacy), true),
-            Err(_) => (Document::default(), false),
-        },
+        Ok(raw) => parse_document(&raw, path),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Document::default(),
         Err(err) => {
             eprintln!("envelist: cannot open {}: {err}", path.display());
-            (Document::default(), false)
+            Document::default()
         }
     }
 }
@@ -200,12 +191,6 @@ fn parse_document(raw: &str, path: &Path) -> Document {
 pub fn data_path() -> PathBuf {
     let base = dirs::data_dir().unwrap_or_else(|| PathBuf::from("."));
     base.join("Envelist").join("envelist.json")
-}
-
-/// Pre-rename location, read once so an existing store is not orphaned.
-pub fn legacy_data_path() -> PathBuf {
-    let base = dirs::data_dir().unwrap_or_else(|| PathBuf::from("."));
-    base.join("Entries").join("entries.json")
 }
 
 #[cfg(test)]
@@ -249,25 +234,14 @@ mod tests {
     }
 
     #[test]
-    fn legacy_store_is_migrated_and_new_store_wins() {
-        let dir = scratch_dir("migrate");
-        let legacy = dir.join("entries.json");
-        let fresh = dir.join("envelist.json");
-        fs::write(
-            &legacy,
-            r#"{"version":1,"entries":[{"id":"x","text":"from entries","kind":"todo","done":false,"created_at":"2026-05-12T09:30:00Z","done_at":null}]}"#,
-        )
-        .unwrap();
+    fn missing_or_corrupt_store_loads_empty() {
+        let dir = scratch_dir("load");
+        let path = dir.join("envelist.json");
 
-        let (doc, migrated) = read_document(&fresh, &legacy);
-        assert!(migrated);
-        assert_eq!(doc.entries.len(), 1);
-        assert_eq!(doc.entries[0].text, "from entries");
+        assert!(load_document(&path).entries.is_empty());
 
-        fs::write(&fresh, r#"{"version":1,"entries":[]}"#).unwrap();
-        let (doc, migrated) = read_document(&fresh, &legacy);
-        assert!(!migrated);
-        assert!(doc.entries.is_empty());
+        fs::write(&path, "{not json").unwrap();
+        assert!(load_document(&path).entries.is_empty());
 
         let _ = fs::remove_dir_all(dir);
     }

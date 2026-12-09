@@ -50,14 +50,7 @@ Nothing is destroyed by ticking, and restoring is the inverse of ticking.
 ## Where data lives
 
 `%APPDATA%\Envelist\envelist.json` (`dirs::data_dir()`), written atomically after
-every change.
-
-On first launch the app also looks for the pre-rename store at
-`%APPDATA%\Entries\entries.json`; if the new file is missing and the old one
-exists, it is read once and written to the new location. The old file is left
-untouched, so nothing is lost by renaming.
-
-The file is a plain `{ version, entries }` document:
+every change. The file is a plain `{ version, entries }` document:
 
 ```json
 {

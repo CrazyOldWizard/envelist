@@ -15,7 +15,7 @@ pub fn tab(
     rect: Rect,
     hit: Rect,
     icon: Icon,
-    label: &str,
+    label: Option<&str>,
     active: bool,
 ) -> Response {
     let response = ui.interact(hit, ui.scope_id().with(id_salt), Sense::click());
@@ -39,24 +39,29 @@ pub fn tab(
     } else {
         theme::p().text_muted
     };
-    let icon_rect = Rect::from_min_size(
-        egui::pos2(
-            rect.left() + space::S12,
-            rect.center().y - theme::ICON / 2.0,
+    let icon_rect = match label {
+        Some(_) => Rect::from_min_size(
+            egui::pos2(
+                rect.left() + space::S12,
+                rect.center().y - theme::ICON / 2.0,
+            ),
+            egui::Vec2::splat(theme::ICON),
         ),
-        egui::Vec2::splat(theme::ICON),
-    );
+        None => Rect::from_center_size(rect.center(), egui::Vec2::splat(theme::ICON)),
+    };
     icon.paint(ui, icon_rect, color);
 
-    let label_rect = Rect::from_min_max(
-        egui::pos2(
-            rect.left() + space::S12 + theme::ICON + space::S8,
-            rect.top(),
-        ),
-        egui::pos2(rect.right() - space::S12, rect.bottom()),
-    );
-    let spec = Spec::new(theme::semibold(theme::label()), theme::label().line, color);
-    text::draw(painter, label_rect, Align2::LEFT_CENTER, &spec, label);
+    if let Some(label) = label {
+        let label_rect = Rect::from_min_max(
+            egui::pos2(
+                rect.left() + space::S12 + theme::ICON + space::S8,
+                rect.top(),
+            ),
+            egui::pos2(rect.right() - space::S12, rect.bottom()),
+        );
+        let spec = Spec::new(theme::semibold(theme::label()), theme::label().line, color);
+        text::draw(painter, label_rect, Align2::LEFT_CENTER, &spec, label);
+    }
 
     if response.has_focus() {
         painter.rect_stroke(

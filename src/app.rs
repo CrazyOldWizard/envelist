@@ -449,7 +449,8 @@ impl eframe::App for EnvelistApp {
             theme::p().background,
         );
 
-        let rail_rect = Rect::from_min_size(app_rect.min, vec2(theme::RAIL_W, app_rect.height()));
+        let rail_w = self.settings.rail_width();
+        let rail_rect = Rect::from_min_size(app_rect.min, vec2(rail_w, app_rect.height()));
         painter.rect_filled(
             rail_rect,
             egui::CornerRadius {
@@ -461,10 +462,8 @@ impl eframe::App for EnvelistApp {
             theme::p().surface,
         );
 
-        let content = Rect::from_min_max(
-            pos2(app_rect.left() + theme::RAIL_W, app_rect.top()),
-            app_rect.max,
-        );
+        let content =
+            Rect::from_min_max(pos2(app_rect.left() + rail_w, app_rect.top()), app_rect.max);
         painter.rect_filled(
             content,
             egui::CornerRadius {

@@ -331,6 +331,7 @@ fn footer(app: &mut EnvelistApp, ui: &mut Ui) {
             if reset.clicked() {
                 app.settings.reset_look();
                 app.settings.window = None;
+                app.settings.rail_collapsed = false;
                 app.font_faces = None;
                 app.theme_dirty = true;
                 app.settings_dirty = true;

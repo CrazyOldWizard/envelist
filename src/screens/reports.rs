@@ -2,8 +2,7 @@
 
 use chrono::{Local, NaiveDate, Utc};
 use egui::{
-    Align2, CornerRadius, CursorIcon, Layout, Rect, Response, Sense, StrokeKind, Ui, UiBuilder,
-    pos2, vec2,
+    Align2, CornerRadius, CursorIcon, Layout, Rect, Sense, StrokeKind, Ui, UiBuilder, pos2, vec2,
 };
 
 use crate::app::EnvelistApp;
@@ -40,8 +39,8 @@ impl EnvelistApp {
         let row = Rect::from_min_size(pos2(left, content.top() + 84.0), vec2(width, 38.0));
 
         let period_rect = Rect::from_min_size(row.min, vec2(220.0, 38.0));
-        if period_select(ui, period_rect, self.period.label()).clicked() {
-            self.period = self.period.next();
+        if let Some(period) = period_select(ui, period_rect, self.period) {
+            self.period = period;
             self.report_run_at = Some(Local::now());
         }
 
@@ -201,14 +200,15 @@ fn duration_tone(current: Option<i64>, previous: Option<i64>) -> Tone {
     }
 }
 
-fn period_select(ui: &Ui, rect: Rect, label: &str) -> Response {
+fn period_select(ui: &mut Ui, rect: Rect, current: Period) -> Option<Period> {
     let response = ui.interact(rect, ui.scope_id().with("period-select"), Sense::click());
     let painter = ui.painter();
     let radius = CornerRadius::same(theme::radius::MD);
+    let open = egui::Popup::is_id_open(ui.ctx(), response.id);
     painter.rect(
         rect,
         radius,
-        theme::INPUT,
+        if open { theme::HOVER } else { theme::INPUT },
         theme::hairline(theme::BORDER),
         StrokeKind::Inside,
     );
@@ -222,7 +222,7 @@ fn period_select(ui: &Ui, rect: Rect, label: &str) -> Response {
         ),
         Align2::LEFT_CENTER,
         &spec,
-        label,
+        current.label(),
     );
 
     Icon::Chevron
@@ -244,7 +244,63 @@ fn period_select(ui: &Ui, rect: Rect, label: &str) -> Response {
         );
     }
 
-    response.on_hover_cursor(CursorIcon::PointingHand)
+    let mut chosen = None;
+    egui::Popup::menu(&response)
+        .width(rect.width())
+        .frame(
+            egui::Frame::NONE
+                .fill(theme::SURFACE_RAISED)
+                .stroke(theme::hairline(theme::BORDER))
+                .corner_radius(egui::CornerRadius::same(theme::radius::MD))
+                .inner_margin(egui::Margin::same(space::S4 as i8)),
+        )
+        .show(|ui| {
+            for period in Period::ALL {
+                if period_item(ui, period.label(), period == current) {
+                    chosen = Some(period);
+                    ui.close();
+                }
+            }
+        });
+
+    response.on_hover_cursor(CursorIcon::PointingHand);
+    chosen
+}
+
+fn period_item(ui: &mut Ui, label: &str, selected: bool) -> bool {
+    let (rect, response) =
+        ui.allocate_exact_size(vec2(ui.available_width(), space::S32), Sense::click());
+    let painter = ui.painter();
+    let radius = CornerRadius::same(theme::radius::SM);
+    if response.hovered() {
+        painter.rect_filled(rect, radius, theme::HOVER);
+    }
+    let spec = Spec::new(theme::regular(theme::BODY), theme::BODY.line, theme::TEXT);
+    let check_space = if selected { space::S24 } else { 0.0 };
+    text::draw(
+        painter,
+        Rect::from_min_max(
+            pos2(rect.left() + space::S8, rect.top()),
+            pos2(rect.right() - space::S8 - check_space, rect.bottom()),
+        ),
+        Align2::LEFT_CENTER,
+        &spec,
+        label,
+    );
+    if selected {
+        Icon::Check.paint(
+            ui,
+            Rect::from_center_size(
+                pos2(
+                    rect.right() - space::S12 - theme::ICON / 2.0,
+                    rect.center().y,
+                ),
+                vec2(theme::ICON, theme::ICON),
+            ),
+            theme::PRIMARY,
+        );
+    }
+    response.on_hover_cursor(CursorIcon::PointingHand).clicked()
 }
 
 fn chart_card(ui: &mut Ui, card: Rect, report: &Report, today: NaiveDate) {

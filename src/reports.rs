@@ -19,6 +19,8 @@ pub enum Period {
 }
 
 impl Period {
+    pub const ALL: [Period; 3] = [Period::Last7Days, Period::Last30Days, Period::AllTime];
+
     pub fn label(self) -> &'static str {
         match self {
             Period::Last7Days => "Last 7 days",
@@ -40,14 +42,6 @@ impl Period {
             Period::Last7Days => Some(7),
             Period::Last30Days => Some(30),
             Period::AllTime => None,
-        }
-    }
-
-    pub fn next(self) -> Self {
-        match self {
-            Period::Last7Days => Period::Last30Days,
-            Period::Last30Days => Period::AllTime,
-            Period::AllTime => Period::Last7Days,
         }
     }
 }

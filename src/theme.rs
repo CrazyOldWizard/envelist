@@ -199,6 +199,7 @@ pub const APP_H: f32 = 680.0;
 pub const MIN_W: f32 = 720.0;
 pub const MIN_H: f32 = 480.0;
 pub const RAIL_W: f32 = 220.0;
+pub const RAIL_W_COLLAPSED: f32 = 64.0;
 /// Horizontal content inset (content padding 20/28).
 pub const CONTENT_PAD_X: f32 = 28.0;
 pub const CONTENT_PAD_Y: f32 = 20.0;

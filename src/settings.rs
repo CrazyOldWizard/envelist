@@ -31,6 +31,8 @@ pub struct Settings {
     pub colors: BTreeMap<String, String>,
     pub always_on_top: bool,
     pub window: Option<WindowState>,
+    /// Rail shows icons only when true.
+    pub rail_collapsed: bool,
 }
 
 impl Default for Settings {
@@ -41,6 +43,7 @@ impl Default for Settings {
             colors: BTreeMap::new(),
             always_on_top: false,
             window: None,
+            rail_collapsed: false,
         }
     }
 }
@@ -86,6 +89,14 @@ impl Settings {
         self.font_family = None;
         self.body_size = theme::DEFAULT_BODY;
         self.colors.clear();
+    }
+
+    pub fn rail_width(&self) -> f32 {
+        if self.rail_collapsed {
+            theme::RAIL_W_COLLAPSED
+        } else {
+            theme::RAIL_W
+        }
     }
 }
 

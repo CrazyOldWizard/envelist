@@ -52,7 +52,9 @@ Every row can be **edited** (double-click it, or use the pencil that appears on
 hover) and **deleted** (the trash icon, confirmed inline in the row). Editing
 happens in place: `Enter` saves, `Esc` cancels, clicking away saves.
 
-The gear at the bottom of the rail opens **Preferences** in the content area.
+The gear at the bottom of the rail opens **Preferences** in the content area. The
+row of icons above it collapses the rail to icons only (64 px), giving the lists
+the rest of the width.
 
 Archiving is derived, not stored: a todo appears under Archived because its
 `done` flag is set. Ticking never destroys anything, and restoring is just the
@@ -83,9 +85,10 @@ Hovering any row reveals its actions: restore (Archived), edit, and delete.
 
 ## Preferences
 
-The gear at the bottom-left of the rail replaces the content area with a
-preferences page; `Esc` or any tab returns to the lists. Everything saves
-automatically.
+- The gear at the bottom-left of the rail opens **Preferences** in the content
+  area; `Esc` or any tab returns to the lists. Everything saves automatically.
+- The button above the gear collapses the rail to icons only; the choice is
+  remembered.
 
 - **Size** — the body size, from 11 to 20 px. The whole type scale follows it.
 - **Font** — any family installed on the machine, or the bundled Inter.
@@ -94,6 +97,8 @@ automatically.
 - **Stay on top** — keeps the window above other windows.
 - **Placement** — *Center on this screen*, plus automatic restore of the last
   size and position.
+- **Rail** — the collapse button above the gear toggles icons-only mode; the
+  setting is remembered.
 
 The last window size and position are remembered. On startup the saved rectangle
 is checked against the connected monitors; if it no longer intersects one (the

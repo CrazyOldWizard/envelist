@@ -7,18 +7,48 @@ mod platform;
 mod reports;
 mod route;
 mod screens;
+mod settings;
 mod text;
 mod theme;
 mod time_fmt;
 
-use crate::theme::{APP_H, APP_W};
+use crate::theme::{MIN_H, MIN_W};
 
 fn main() -> eframe::Result<()> {
+    let settings = settings::Settings::load();
+
     let mut viewport = egui::ViewportBuilder::default()
         .with_title("Envelist")
-        .with_inner_size([APP_W, APP_H])
-        .with_min_inner_size([720.0, 480.0])
+        .with_min_inner_size([MIN_W, MIN_H])
         .with_resizable(true);
+
+    match settings
+        .window
+        .map(|state| (state, settings::valid_window(&state)))
+    {
+        Some((_, Some(valid))) => {
+            viewport = viewport
+                .with_inner_size([valid.w, valid.h])
+                .with_position([valid.x, valid.y]);
+        }
+        Some((state, None)) => {
+            // The saved monitor is gone: keep the size, re-center on the primary.
+            let w = state.w.clamp(MIN_W, 6000.0);
+            let h = state.h.clamp(MIN_H, 4000.0);
+            let (x, y) = settings::center_of_primary(w, h);
+            viewport = viewport.with_inner_size([w, h]).with_position([x, y]);
+        }
+        None => {
+            let centered = settings::centered_default();
+            viewport = viewport
+                .with_inner_size([centered.w, centered.h])
+                .with_position([centered.x, centered.y]);
+        }
+    }
+
+    if settings.always_on_top {
+        viewport = viewport.with_window_level(egui::WindowLevel::AlwaysOnTop);
+    }
 
     if let Ok(icon) =
         eframe::icon_data::from_png_bytes(include_bytes!("../assets/icons/envelist-256.png"))

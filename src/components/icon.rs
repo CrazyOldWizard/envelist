@@ -53,7 +53,7 @@ impl Icon {
             .image()
     }
 
-    /// Paints the icon centred in `rect` at the design's default size and stroke.
+    /// Paints the icon centered in `rect` at the design's default size and stroke.
     pub fn paint(self, ui: &Ui, rect: Rect, color: Color32) {
         self.image(theme::ICON, theme::ICON_STROKE, color)
             .paint_at(ui, rect);

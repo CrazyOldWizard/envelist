@@ -1,6 +1,6 @@
 //! Left rail: brand, the four tabs (the only navigation) and a live footer.
 
-use egui::{Align2, CornerRadius, Rect, Ui, pos2, vec2};
+use egui::{Align2, CornerRadius, Rect, Sense, Ui, pos2, vec2};
 
 use crate::app::EnvelistApp;
 use crate::components::icon::Icon;
@@ -17,14 +17,22 @@ impl EnvelistApp {
             pos2(rect.left() + space::S16, rect.top() + space::S20),
             vec2(22.0, 22.0),
         );
-        painter.rect_filled(logo, CornerRadius::same(theme::radius::SM), theme::PRIMARY);
+        painter.rect_filled(
+            logo,
+            CornerRadius::same(theme::radius::SM),
+            theme::p().primary,
+        );
         Icon::Check.paint(
             ui,
             Rect::from_center_size(logo.center(), vec2(14.0, 14.0)),
-            theme::ON_PRIMARY,
+            theme::p().on_primary,
         );
 
-        let wordmark = Spec::new(theme::semibold(theme::BODY), theme::BODY.line, theme::TEXT);
+        let wordmark = Spec::new(
+            theme::semibold(theme::body()),
+            theme::body().line,
+            theme::p().text,
+        );
         text::draw(
             painter,
             Rect::from_min_size(
@@ -62,16 +70,42 @@ impl EnvelistApp {
             }
         }
 
+        let gear_box = Rect::from_min_size(
+            pos2(rect.left() + space::S8, rect.bottom() - space::S48),
+            vec2(32.0, 32.0),
+        );
+        let gear = ui.interact(gear_box, ui.scope_id().with("settings"), Sense::click());
+        if gear.hovered() {
+            painter.rect_filled(
+                gear_box,
+                CornerRadius::same(theme::radius::SM),
+                theme::p().hover,
+            );
+        }
+        Icon::Settings.paint(
+            ui,
+            Rect::from_center_size(gear_box.center(), vec2(theme::ICON, theme::ICON)),
+            if gear.hovered() || self.show_preferences {
+                theme::p().text
+            } else {
+                theme::p().text_muted
+            },
+        );
+        if gear.clicked() {
+            self.show_preferences = !self.show_preferences;
+        }
+        gear.on_hover_cursor(egui::CursorIcon::PointingHand);
+
         let footer = Spec::new(
-            theme::regular(theme::SUMMARY),
-            theme::SUMMARY.line,
-            theme::TEXT_SUBTLE,
+            theme::regular(theme::summary()),
+            theme::summary().line,
+            theme::p().text_subtle,
         );
         text::draw(
             painter,
             Rect::from_min_size(
-                pos2(rect.left() + space::S16, rect.bottom() - 36.0),
-                vec2(rect.width() - space::S32, 16.0),
+                pos2(rect.left() + space::S48, rect.bottom() - 36.0),
+                vec2(rect.width() - space::S48 - space::S8, 16.0),
             ),
             Align2::LEFT_CENTER,
             &footer,

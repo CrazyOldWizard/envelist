@@ -6,5 +6,6 @@ pub mod checkbox;
 pub mod entry_row;
 pub mod icon;
 pub mod input;
+pub mod slider;
 pub mod stat_card;
 pub mod tab;

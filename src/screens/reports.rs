@@ -208,12 +208,20 @@ fn period_select(ui: &mut Ui, rect: Rect, current: Period) -> Option<Period> {
     painter.rect(
         rect,
         radius,
-        if open { theme::HOVER } else { theme::INPUT },
-        theme::hairline(theme::BORDER),
+        if open {
+            theme::p().hover
+        } else {
+            theme::p().input
+        },
+        theme::hairline(theme::p().border),
         StrokeKind::Inside,
     );
 
-    let spec = Spec::new(theme::regular(theme::BODY), theme::FIELD.line, theme::TEXT);
+    let spec = Spec::new(
+        theme::regular(theme::body()),
+        theme::field().line,
+        theme::p().text,
+    );
     text::draw(
         painter,
         Rect::from_min_max(
@@ -226,7 +234,7 @@ fn period_select(ui: &mut Ui, rect: Rect, current: Period) -> Option<Period> {
     );
 
     Icon::Chevron
-        .image(10.0, theme::ICON_STROKE, theme::TEXT_MUTED)
+        .image(10.0, theme::ICON_STROKE, theme::p().text_muted)
         .paint_at(
             ui,
             Rect::from_min_size(
@@ -239,7 +247,7 @@ fn period_select(ui: &mut Ui, rect: Rect, current: Period) -> Option<Period> {
         painter.rect_stroke(
             rect,
             radius,
-            egui::Stroke::new(theme::FOCUS_STROKE, theme::FOCUS),
+            egui::Stroke::new(theme::FOCUS_STROKE, theme::p().focus),
             StrokeKind::Inside,
         );
     }
@@ -249,8 +257,8 @@ fn period_select(ui: &mut Ui, rect: Rect, current: Period) -> Option<Period> {
         .width(rect.width())
         .frame(
             egui::Frame::NONE
-                .fill(theme::SURFACE_RAISED)
-                .stroke(theme::hairline(theme::BORDER))
+                .fill(theme::p().surface_raised)
+                .stroke(theme::hairline(theme::p().border))
                 .corner_radius(egui::CornerRadius::same(theme::radius::MD))
                 .inner_margin(egui::Margin::same(space::S4 as i8)),
         )
@@ -273,9 +281,13 @@ fn period_item(ui: &mut Ui, label: &str, selected: bool) -> bool {
     let painter = ui.painter();
     let radius = CornerRadius::same(theme::radius::SM);
     if response.hovered() {
-        painter.rect_filled(rect, radius, theme::HOVER);
+        painter.rect_filled(rect, radius, theme::p().hover);
     }
-    let spec = Spec::new(theme::regular(theme::BODY), theme::BODY.line, theme::TEXT);
+    let spec = Spec::new(
+        theme::regular(theme::body()),
+        theme::body().line,
+        theme::p().text,
+    );
     let check_space = if selected { space::S24 } else { 0.0 };
     text::draw(
         painter,
@@ -297,7 +309,7 @@ fn period_item(ui: &mut Ui, label: &str, selected: bool) -> bool {
                 ),
                 vec2(theme::ICON, theme::ICON),
             ),
-            theme::PRIMARY,
+            theme::p().primary,
         );
     }
     response.on_hover_cursor(CursorIcon::PointingHand).clicked()
@@ -305,12 +317,16 @@ fn period_item(ui: &mut Ui, label: &str, selected: bool) -> bool {
 
 fn chart_card(ui: &mut Ui, card: Rect, report: &Report, today: NaiveDate) {
     let painter = ui.painter();
-    painter.rect_filled(card, CornerRadius::same(theme::radius::LG), theme::SURFACE);
+    painter.rect_filled(
+        card,
+        CornerRadius::same(theme::radius::LG),
+        theme::p().surface,
+    );
 
     let title = Spec::new(
-        theme::semibold(theme::TITLE_SMALL),
-        theme::TITLE_SMALL.line,
-        theme::TEXT,
+        theme::semibold(theme::title_small()),
+        theme::title_small().line,
+        theme::p().text,
     );
     text::draw(
         painter,
@@ -324,9 +340,9 @@ fn chart_card(ui: &mut Ui, card: Rect, report: &Report, today: NaiveDate) {
     );
 
     let total_spec = Spec::new(
-        theme::regular(theme::SUMMARY),
-        theme::SUMMARY.line,
-        theme::TEXT_SUBTLE,
+        theme::regular(theme::summary()),
+        theme::summary().line,
+        theme::p().text_subtle,
     );
     text::draw(
         painter,
@@ -420,18 +436,18 @@ fn paint_columns(
                 vec2(bar, height),
             );
             let color = if day.date == today {
-                theme::PRIMARY
+                theme::p().primary
             } else {
-                theme::SELECTED
+                theme::p().selected
             };
             ui.painter()
                 .rect_filled(bar_rect, CornerRadius::same(theme::radius::SM), color);
         }
         if index % step == 0 || index + 1 == count {
             let label_spec = Spec::new(
-                theme::regular(theme::SUMMARY),
-                theme::SUMMARY.line,
-                theme::TEXT_SUBTLE,
+                theme::regular(theme::summary()),
+                theme::summary().line,
+                theme::p().text_subtle,
             );
             text::draw(
                 ui.painter(),

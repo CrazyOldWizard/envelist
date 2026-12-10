@@ -21,17 +21,21 @@ pub fn checkbox(
     let radius = CornerRadius::same(theme::radius::SM);
 
     if checked {
-        painter.rect_filled(rect, radius, theme::PRIMARY);
-        Icon::Check.image(12.0, 2.0, theme::ON_PRIMARY).paint_at(
-            ui,
-            Rect::from_center_size(rect.center(), egui::Vec2::splat(12.0)),
-        );
+        painter.rect_filled(rect, radius, theme::p().primary);
+        Icon::Check
+            .image(12.0, 2.0, theme::p().on_primary)
+            .paint_at(
+                ui,
+                Rect::from_center_size(rect.center(), egui::Vec2::splat(12.0)),
+            );
     } else {
         let color = if hovered {
-            theme::TEXT
+            theme::p().text
         } else {
-            theme::TEXT_SUBTLE
+            theme::p().text_muted
         };
+        // A filled box reads better on every surface than an outline alone.
+        painter.rect_filled(rect, radius, theme::p().input);
         painter.rect_stroke(rect, radius, Stroke::new(1.5, color), StrokeKind::Inside);
     }
 
@@ -39,7 +43,7 @@ pub fn checkbox(
         painter.rect_stroke(
             rect,
             radius,
-            Stroke::new(theme::FOCUS_STROKE, theme::FOCUS),
+            Stroke::new(theme::FOCUS_STROKE, theme::p().focus),
             StrokeKind::Outside,
         );
     }

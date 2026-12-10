@@ -8,12 +8,15 @@ use egui::{Context, Key, Rect, pos2, vec2};
 use crate::model::{Kind, Store};
 use crate::reports::{Period, Report};
 use crate::route::Route;
+use crate::settings::{self, Settings, WindowState};
 use crate::theme;
 
 /// How long a ticked row stays visible in its Done state.
 const LINGER: Duration = Duration::from_millis(600);
 /// How long `Ctrl+Z` can restore a tick.
 const UNDO_WINDOW: Duration = Duration::from_secs(5);
+/// Preferences are written this long after the last change.
+const SAVE_DEBOUNCE: Duration = Duration::from_millis(600);
 
 pub struct TickLinger {
     pub id: String,
@@ -33,6 +36,12 @@ pub struct EditState {
     pub focus: bool,
 }
 
+pub struct LoadedFonts {
+    pub family: String,
+    pub regular: theme::FontFace,
+    pub bold: theme::FontFace,
+}
+
 pub struct EnvelistApp {
     pub route: Route,
     pub store: Store,
@@ -50,13 +59,21 @@ pub struct EnvelistApp {
     /// True while a text field owns the keyboard, so global shortcuts do not
     /// steal Backspace or Ctrl+Z from typing.
     pub text_focused: bool,
+
+    pub settings: Settings,
+    pub show_preferences: bool,
+    pub settings_dirty: bool,
+    pub last_settings_save: Instant,
+    pub theme_dirty: bool,
+    pub font_faces: Option<LoadedFonts>,
+    pub font_families: Option<Vec<String>>,
+    pub font_error: bool,
 }
 
 impl EnvelistApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
-        theme::install(&cc.egui_ctx);
         egui_extras::install_image_loaders(&cc.egui_ctx);
-        Self {
+        let mut app = Self {
             route: Route::Todo,
             store: Store::load(),
             composer: String::new(),
@@ -71,6 +88,92 @@ impl EnvelistApp {
             period: Period::Last7Days,
             report_run_at: None,
             text_focused: false,
+            settings: Settings::load(),
+            show_preferences: false,
+            settings_dirty: false,
+            last_settings_save: Instant::now(),
+            theme_dirty: true,
+            font_faces: None,
+            font_families: None,
+            font_error: false,
+        };
+        app.apply_theme(&cc.egui_ctx);
+        app
+    }
+
+    /// Rebuilds fonts, type scale and visuals from the current preferences.
+    pub(crate) fn apply_theme(&mut self, ctx: &Context) {
+        if let Some(family) = self.settings.font_family.clone() {
+            let loaded = self
+                .font_faces
+                .as_ref()
+                .is_some_and(|faces| faces.family == family);
+            if !loaded {
+                match settings::load_family(&family) {
+                    Some((regular, bold)) => {
+                        self.font_faces = Some(LoadedFonts {
+                            family,
+                            regular,
+                            bold,
+                        });
+                        self.font_error = false;
+                    }
+                    None => {
+                        self.font_error = true;
+                        self.settings.font_family = None;
+                        self.font_faces = None;
+                    }
+                }
+            }
+        } else {
+            self.font_faces = None;
+        }
+
+        let palette = self.settings.palette();
+        let (regular, bold) = match &self.font_faces {
+            Some(faces) => (Some(&faces.regular), Some(&faces.bold)),
+            None => (None, None),
+        };
+        theme::apply(
+            ctx,
+            theme::Apply {
+                regular,
+                bold,
+                body_size: self.settings.body_size,
+                palette,
+            },
+        );
+        self.theme_dirty = false;
+        ctx.request_repaint();
+    }
+
+    fn track_window(&mut self, ctx: &Context) {
+        let rects = ctx.input(|i| (i.viewport().outer_rect, i.viewport().inner_rect));
+        if let (Some(outer), Some(inner)) = rects {
+            let state = WindowState {
+                x: outer.min.x,
+                y: outer.min.y,
+                w: inner.width(),
+                h: inner.height(),
+            };
+            let changed = self.settings.window.is_none_or(|prev| {
+                (prev.x - state.x).abs() > 1.0
+                    || (prev.y - state.y).abs() > 1.0
+                    || (prev.w - state.w).abs() > 1.0
+                    || (prev.h - state.h).abs() > 1.0
+            });
+            if changed {
+                self.settings.window = Some(state);
+                self.settings_dirty = true;
+            }
+        }
+    }
+
+    fn flush_settings(&mut self) {
+        if self.settings_dirty && self.last_settings_save.elapsed() >= SAVE_DEBOUNCE {
+            self.settings.save();
+            self.settings_dirty = false;
+            self.last_settings_save = Instant::now();
         }
     }
 
@@ -209,6 +312,12 @@ impl EnvelistApp {
     }
 
     fn shortcuts(&mut self, ctx: &Context) {
+        if self.show_preferences {
+            if ctx.input(|i| i.key_pressed(Key::Escape)) {
+                self.show_preferences = false;
+            }
+            return;
+        }
         let typing = self.text_focused;
         let (primary, shift, z, n, r, backspace) = ctx.input(|i| {
             (
@@ -318,17 +427,26 @@ impl EnvelistApp {
 impl eframe::App for EnvelistApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        if self.theme_dirty {
+            self.apply_theme(&ctx);
+        }
         self.expire(&ctx);
+        self.track_window(&ctx);
+        self.flush_settings();
         self.shortcuts(&ctx);
 
         let app_rect = ui.max_rect();
         let radius = theme::radius::LG;
         let painter = ui.painter().clone();
-        painter.rect_filled(app_rect, egui::CornerRadius::ZERO, theme::SURFACE_SUNKEN);
+        painter.rect_filled(
+            app_rect,
+            egui::CornerRadius::ZERO,
+            theme::p().surface_sunken,
+        );
         painter.rect_filled(
             app_rect,
             egui::CornerRadius::same(radius),
-            theme::BACKGROUND,
+            theme::p().background,
         );
 
         let rail_rect = Rect::from_min_size(app_rect.min, vec2(theme::RAIL_W, app_rect.height()));
@@ -340,7 +458,7 @@ impl eframe::App for EnvelistApp {
                 ne: 0,
                 se: 0,
             },
-            theme::SURFACE,
+            theme::p().surface,
         );
 
         let content = Rect::from_min_max(
@@ -355,18 +473,23 @@ impl eframe::App for EnvelistApp {
                 ne: radius,
                 se: radius,
             },
-            theme::BACKGROUND,
+            theme::p().background,
         );
 
         if let Some(route) = self.rail(ui, rail_rect) {
+            self.show_preferences = false;
             self.navigate(route);
         }
 
-        match self.route {
-            Route::Todo => self.screen_todo(ui, content),
-            Route::Notes => self.screen_notes(ui, content),
-            Route::Archived => self.screen_archived(ui, content),
-            Route::Reports => self.screen_reports(ui, content),
+        if self.show_preferences {
+            crate::screens::preferences::screen(self, ui, content);
+        } else {
+            match self.route {
+                Route::Todo => self.screen_todo(ui, content),
+                Route::Notes => self.screen_notes(ui, content),
+                Route::Archived => self.screen_archived(ui, content),
+                Route::Reports => self.screen_reports(ui, content),
+            }
         }
     }
 }

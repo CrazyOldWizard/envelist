@@ -12,3 +12,8 @@ pub const DELETE: &str = if cfg!(target_os = "macos") {
 } else {
     "Backspace"
 };
+
+/// Shortcut copy: `Ctrl+K` on Windows and Linux, `⌘+K` on macOS.
+pub fn shortcut(key: &str) -> String {
+    format!("{MOD}+{key}")
+}

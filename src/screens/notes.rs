@@ -7,6 +7,7 @@ use crate::app::EnvelistApp;
 use crate::components::entry_row::{self, RowActions, RowSpec};
 use crate::route::Route;
 use crate::screens::chrome;
+use crate::theme::space;
 use crate::time_fmt;
 
 struct NoteRow {
@@ -23,13 +24,14 @@ impl EnvelistApp {
             content,
             Route::Notes.title(),
             &self.notes_summary(now),
-            &format!("{}N new note", crate::platform::MOD),
+            &format!("{} new note", crate::platform::shortcut("N")),
         );
-        self.composer_row(ui, content, Route::Notes);
-        chrome::divider(ui, content, content.top() + 136.0);
+        let composer = self.composer_row(ui, content, Route::Notes);
+        let divider_y = content.top() + 84.0 + composer.height + space::S16;
+        chrome::divider(ui, content, divider_y);
 
         let rows = self.note_rows(now);
-        let area = chrome::list_rect(content, 153.0);
+        let area = chrome::list_rect(content, divider_y - content.top() + 17.0);
 
         // Notes have no designed empty state; the list simply stays empty.
         let confirming = self.confirming.clone();
@@ -130,8 +132,8 @@ impl EnvelistApp {
             ui,
             content,
             &format!(
-                "Enter saves · {}N new note · double-click to edit",
-                crate::platform::MOD
+                "Enter saves · Shift+Enter new line · {} new note · double-click to edit",
+                crate::platform::shortcut("N")
             ),
             self.store.last_error(),
         );

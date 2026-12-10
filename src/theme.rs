@@ -57,7 +57,7 @@ pub const DESIGN: Palette = Palette {
     surface_sunken: Color32::from_rgb(0x1E, 0x1F, 0x22),
     input: Color32::from_rgb(0x38, 0x3A, 0x40),
     hover: Color32::from_rgb(0x35, 0x37, 0x3C),
-    selected: Color32::from_rgb(0x40, 0x42, 0x49),
+    selected: Color32::from_rgb(0x34, 0x4F, 0x86),
     border: Color32::from_rgb(0x3F, 0x41, 0x47),
     border_strong: Color32::from_rgb(0x1F, 0x20, 0x23),
     text: Color32::from_rgb(0xDB, 0xDE, 0xE1),
@@ -464,11 +464,11 @@ pub fn hairline(color: Color32) -> Stroke {
 // Application
 // ---------------------------------------------------------------------------
 
-/// A face loaded from a user-chosen font family.
+/// A face loaded from a user-chosen font family. The bytes live in one `Arc`
+/// shared with egui's font definitions instead of being copied per apply.
 #[derive(Clone)]
 pub struct FontFace {
-    pub bytes: Vec<u8>,
-    pub index: u32,
+    pub data: Arc<FontData>,
 }
 
 pub struct Apply<'a> {
@@ -476,6 +476,7 @@ pub struct Apply<'a> {
     pub bold: Option<&'a FontFace>,
     pub body_size: f32,
     pub palette: Palette,
+    pub rebuild_fonts: bool,
 }
 
 pub fn apply(ctx: &egui::Context, settings: Apply<'_>) {
@@ -485,31 +486,54 @@ pub fn apply(ctx: &egui::Context, settings: Apply<'_>) {
         *design = Design { palette, types };
     }
 
+    // Rebuilding and re-uploading fonts is the expensive part. Family changes
+    // need it; palette or type-size changes do not.
+    if settings.rebuild_fonts {
+        rebuild_fonts(ctx, settings.regular, settings.bold);
+    }
+
+    ctx.set_theme(egui::ThemePreference::Dark);
+    ctx.all_styles_mut(|style| {
+        style.animation_time = 0.0;
+        style.spacing.item_spacing = egui::vec2(0.0, 0.0);
+        style.spacing.button_padding = egui::vec2(0.0, 0.0);
+        style.spacing.menu_margin = egui::Margin::same(space::S4 as i8);
+        style.spacing.scroll = egui::style::ScrollStyle {
+            floating: false,
+            bar_width: 6.0,
+            bar_inner_margin: 0.0,
+            bar_outer_margin: 0.0,
+            ..Default::default()
+        };
+        style.text_styles = BTreeMap::from([
+            (TextStyle::Small, regular(types.body_small)),
+            (TextStyle::Body, regular(types.body)),
+            (TextStyle::Button, semibold(types.label)),
+            (TextStyle::Heading, regular(types.h2)),
+            (TextStyle::Monospace, mono(types.code)),
+        ]);
+    });
+    ctx.set_visuals_of(egui::Theme::Dark, visuals(&palette));
+}
+
+fn rebuild_fonts(ctx: &egui::Context, regular: Option<&FontFace>, bold: Option<&FontFace>) {
     let mut fonts = FontDefinitions::default();
     let bundled_regular =
         FontData::from_static(include_bytes!("../assets/fonts/Inter-Regular.ttf"));
     let bundled_bold = FontData::from_static(include_bytes!("../assets/fonts/Inter-SemiBold.ttf"));
     fonts.font_data.insert(
         "ui-regular".to_owned(),
-        Arc::new(match settings.regular {
-            Some(face) => {
-                let mut data = FontData::from_owned(face.bytes.clone());
-                data.index = face.index;
-                data
-            }
-            None => bundled_regular,
-        }),
+        match regular {
+            Some(face) => face.data.clone(),
+            None => Arc::new(bundled_regular),
+        },
     );
     fonts.font_data.insert(
         "ui-bold".to_owned(),
-        Arc::new(match settings.bold {
-            Some(face) => {
-                let mut data = FontData::from_owned(face.bytes.clone());
-                data.index = face.index;
-                data
-            }
-            None => bundled_bold,
-        }),
+        match bold {
+            Some(face) => face.data.clone(),
+            None => Arc::new(bundled_bold),
+        },
     );
     fonts.font_data.insert(
         FAMILY_MONO.to_owned(),
@@ -544,29 +568,6 @@ pub fn apply(ctx: &egui::Context, settings: Apply<'_>) {
         .families
         .insert(FontFamily::Name(FAMILY_MONO.into()), chain(FAMILY_MONO));
     ctx.set_fonts(fonts);
-
-    ctx.set_theme(egui::ThemePreference::Dark);
-    ctx.all_styles_mut(|style| {
-        style.animation_time = 0.0;
-        style.spacing.item_spacing = egui::vec2(0.0, 0.0);
-        style.spacing.button_padding = egui::vec2(0.0, 0.0);
-        style.spacing.menu_margin = egui::Margin::same(space::S4 as i8);
-        style.spacing.scroll = egui::style::ScrollStyle {
-            floating: false,
-            bar_width: 6.0,
-            bar_inner_margin: 0.0,
-            bar_outer_margin: 0.0,
-            ..Default::default()
-        };
-        style.text_styles = BTreeMap::from([
-            (TextStyle::Small, regular(types.body_small)),
-            (TextStyle::Body, regular(types.body)),
-            (TextStyle::Button, semibold(types.label)),
-            (TextStyle::Heading, regular(types.h2)),
-            (TextStyle::Monospace, mono(types.code)),
-        ]);
-    });
-    ctx.set_visuals_of(egui::Theme::Dark, visuals(&palette));
 }
 
 fn visuals(palette: &Palette) -> egui::Visuals {

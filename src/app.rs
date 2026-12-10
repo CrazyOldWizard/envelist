@@ -68,6 +68,9 @@ pub struct EnvelistApp {
     pub font_faces: Option<LoadedFonts>,
     pub font_families: Option<Vec<String>>,
     pub font_error: bool,
+    /// False until the first theme apply uploaded a font set to egui.
+    fonts_applied: bool,
+    applied_font_family: Option<String>,
 }
 
 impl EnvelistApp {
@@ -96,12 +99,16 @@ impl EnvelistApp {
             font_faces: None,
             font_families: None,
             font_error: false,
+            fonts_applied: false,
+            applied_font_family: None,
         };
         app.apply_theme(&cc.egui_ctx);
         app
     }
 
     /// Rebuilds fonts, type scale and visuals from the current preferences.
+    /// Font data is only re-uploaded when the family changes; colours and type
+    /// sizes update in place.
     pub(crate) fn apply_theme(&mut self, ctx: &Context) {
         if let Some(family) = self.settings.font_family.clone() {
             let loaded = self
@@ -129,6 +136,8 @@ impl EnvelistApp {
             self.font_faces = None;
         }
 
+        let rebuild_fonts =
+            !self.fonts_applied || self.applied_font_family != self.settings.font_family;
         let palette = self.settings.palette();
         let (regular, bold) = match &self.font_faces {
             Some(faces) => (Some(&faces.regular), Some(&faces.bold)),
@@ -141,8 +150,11 @@ impl EnvelistApp {
                 bold,
                 body_size: self.settings.body_size,
                 palette,
+                rebuild_fonts,
             },
         );
+        self.fonts_applied = true;
+        self.applied_font_family = self.settings.font_family.clone();
         self.theme_dirty = false;
         ctx.request_repaint();
     }

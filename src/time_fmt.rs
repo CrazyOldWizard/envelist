@@ -3,6 +3,8 @@
 
 use chrono::{DateTime, Datelike, Local, Utc};
 
+use crate::settings::Clock;
+
 fn elapsed(from: DateTime<Utc>, now: DateTime<Utc>) -> i64 {
     (now - from).num_seconds().max(0)
 }
@@ -39,11 +41,16 @@ pub fn relative(from: DateTime<Utc>, now: DateTime<Utc>) -> String {
     }
 }
 
-/// Archive meta: `done 09:12` today, `done 9 Dec` this year, otherwise with year.
-pub fn done_meta(done_at: DateTime<Utc>, now: DateTime<Local>) -> String {
+/// Archive meta: `done 9:12 AM` today, `done 9 Dec` this year, otherwise with
+/// year. The clock only changes today's time.
+pub fn done_meta(done_at: DateTime<Utc>, now: DateTime<Local>, clock: Clock) -> String {
     let local = done_at.with_timezone(&Local);
     if local.date_naive() == now.date_naive() {
-        format!("done {}", local.format("%H:%M"))
+        let time = match clock {
+            Clock::TwelveHour => local.format("%-I:%M %p").to_string(),
+            Clock::TwentyFourHour => local.format("%H:%M").to_string(),
+        };
+        format!("done {time}")
     } else if local.year() == now.year() {
         format!("done {}", local.format("%-d %b"))
     } else {
@@ -137,5 +144,19 @@ mod tests {
         assert_eq!(signed_duration(3_600), "+1h");
         assert_eq!(signed_duration(-1_800), "-30m");
         assert_eq!(signed_duration(30), "no change");
+    }
+
+    #[test]
+    fn archive_time_follows_the_clock_setting() {
+        let done_local = Local.with_ymd_and_hms(2026, 5, 12, 13, 4, 0).unwrap();
+        let now = Local.with_ymd_and_hms(2026, 5, 12, 18, 0, 0).unwrap();
+        assert_eq!(
+            done_meta(done_local.to_utc(), now, Clock::TwelveHour),
+            "done 1:04 PM"
+        );
+        assert_eq!(
+            done_meta(done_local.to_utc(), now, Clock::TwentyFourHour),
+            "done 13:04"
+        );
     }
 }

@@ -31,7 +31,7 @@ impl EnvelistApp {
             content,
             Route::Reports.title(),
             &summary,
-            &format!("{}K to search", crate::platform::MOD),
+            &format!("{} to search", crate::platform::shortcut("K")),
         );
 
         let left = content.left() + theme::CONTENT_PAD_X;
@@ -137,7 +137,10 @@ impl EnvelistApp {
         chrome::bottom_hint(
             ui,
             content,
-            &format!("{}R run report · export as CSV", crate::platform::MOD),
+            &format!(
+                "{} run report · export as CSV",
+                crate::platform::shortcut("R")
+            ),
             self.store.last_error(),
         );
 

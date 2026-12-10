@@ -3,11 +3,13 @@
 //! It uses the same topbar, padding, divider and scroll well as the four lists,
 //! so it reads as part of the app rather than a floating dialog.
 
-use egui::{Align, Color32, Layout, Rect, RichText, ScrollArea, Sense, Ui, vec2};
+use egui::{Align, Color32, Layout, Rect, RichText, ScrollArea, Sense, Ui, pos2, vec2};
 
 use crate::app::EnvelistApp;
+use crate::components::button::{self, ButtonStyle};
 use crate::components::slider;
 use crate::screens::chrome;
+use crate::settings::Clock;
 use crate::theme::{self, space};
 
 pub fn screen(app: &mut EnvelistApp, ui: &mut Ui, content: Rect) {
@@ -43,6 +45,7 @@ pub fn screen(app: &mut EnvelistApp, ui: &mut Ui, content: Rect) {
             footer(app, ui);
         });
 
+    done_button(app, ui, content);
     chrome::bottom_hint(
         ui,
         content,
@@ -104,7 +107,7 @@ fn field_label(ui: &mut Ui, text: &str) {
 }
 
 fn appearance(app: &mut EnvelistApp, ui: &mut Ui) {
-    section(ui, "Appearance", "type size and font family", |ui| {
+    section(ui, "Appearance", "type, font and clock", |ui| {
         ui.horizontal(|ui| {
             field_label(ui, "Size");
             let changed = slider::slider(
@@ -174,6 +177,33 @@ fn appearance(app: &mut EnvelistApp, ui: &mut Ui) {
             ui,
             "Any family installed on this machine. The bundled Inter is used by default.",
         );
+
+        ui.add_space(space::S12);
+        ui.horizontal(|ui| {
+            field_label(ui, "Clock");
+            for (clock, label) in [
+                (Clock::TwelveHour, "12-hour"),
+                (Clock::TwentyFourHour, "24-hour"),
+            ] {
+                let active = app.settings.clock == clock;
+                let style = if active {
+                    ButtonStyle::Primary
+                } else {
+                    ButtonStyle::Secondary
+                };
+                let width = button::hugging_width(ui, label, style);
+                let (rect, _) = ui.allocate_exact_size(vec2(width, theme::FIELD_H), Sense::hover());
+                let clicked =
+                    button::button(ui, ("clock", label), rect, label, style, true).clicked();
+                if clicked && !active {
+                    app.settings.clock = clock;
+                    app.settings_dirty = true;
+                }
+                ui.add_space(space::S8);
+            }
+        });
+        ui.add_space(space::S4);
+        caption(ui, "Archived entries show times in this format.");
     });
 }
 
@@ -259,16 +289,17 @@ fn window_section(app: &mut EnvelistApp, ui: &mut Ui) {
 
 fn colors(app: &mut EnvelistApp, ui: &mut Ui) {
     section(ui, "Colors", "every token in the theme", |ui| {
-        let gap = space::S16;
+        let gap = space::S24;
         let column = ((ui.available_width() - gap) / 2.0).max(240.0);
-        let tokens = theme::TOKENS;
-        for pair in tokens.chunks(2) {
+        for pair in theme::TOKENS.chunks(2) {
             ui.horizontal(|ui| {
-                for &(key, label) in pair {
+                swatch(app, ui, pair[0].0, pair[0].1, column);
+                if let Some(&(key, label)) = pair.get(1) {
+                    ui.add_space(gap);
                     swatch(app, ui, key, label, column);
                 }
             });
-            ui.add_space(space::S4);
+            ui.add_space(space::S8);
         }
         ui.add_space(space::S8);
         if ui.button("Reset colors").clicked() {
@@ -307,11 +338,20 @@ fn swatch(app: &mut EnvelistApp, ui: &mut Ui, key: &str, label: &str, width: f32
                 app.theme_dirty = true;
                 app.settings_dirty = true;
             }
-            ui.add_space(space::S8);
-            ui.label(
-                RichText::new(label)
-                    .font(theme::regular(theme::summary()))
-                    .color(theme::p().text),
+            ui.add_space(space::S12);
+            // A fixed hex column keeps the value clear of the next swatch.
+            let hex_width = 64.0;
+            let label_width = (width - response.rect.width() - space::S12 - hex_width).max(60.0);
+            ui.allocate_ui_with_layout(
+                vec2(label_width, 24.0),
+                Layout::left_to_right(Align::Center),
+                |ui| {
+                    ui.label(
+                        RichText::new(label)
+                            .font(theme::regular(theme::summary()))
+                            .color(theme::p().text),
+                    );
+                },
             );
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.label(
@@ -326,21 +366,38 @@ fn swatch(app: &mut EnvelistApp, ui: &mut Ui, key: &str, label: &str, width: f32
 
 fn footer(app: &mut EnvelistApp, ui: &mut Ui) {
     section(ui, "Reset", "put everything back", |ui| {
-        ui.horizontal(|ui| {
-            let reset = ui.add(egui::Button::new("Reset all preferences"));
-            if reset.clicked() {
-                app.settings.reset_look();
-                app.settings.window = None;
-                app.settings.rail_collapsed = false;
-                app.font_faces = None;
-                app.theme_dirty = true;
-                app.settings_dirty = true;
-            }
-            ui.add_space(space::S8);
-            let done = ui.add(egui::Button::new("Done"));
-            if done.clicked() {
-                app.show_preferences = false;
-            }
-        });
+        if ui.button("Reset all preferences").clicked() {
+            app.settings.reset_look();
+            app.settings.window = None;
+            app.settings.rail_collapsed = false;
+            app.font_faces = None;
+            app.theme_dirty = true;
+            app.settings_dirty = true;
+        }
     });
+}
+
+/// Done is fixed at the bottom right, outside the scrolling body.
+fn done_button(app: &mut EnvelistApp, ui: &mut Ui, content: Rect) {
+    let label = "Done";
+    let width = button::hugging_width(ui, label, ButtonStyle::Secondary);
+    let rect = Rect::from_min_size(
+        pos2(
+            content.right() - theme::CONTENT_PAD_X - width,
+            content.bottom() - theme::CONTENT_PAD_Y - theme::FIELD_H,
+        ),
+        vec2(width, theme::FIELD_H),
+    );
+    if button::button(
+        ui,
+        "preferences-done",
+        rect,
+        label,
+        ButtonStyle::Secondary,
+        true,
+    )
+    .clicked()
+    {
+        app.show_preferences = false;
+    }
 }

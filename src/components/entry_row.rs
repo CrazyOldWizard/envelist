@@ -13,7 +13,7 @@ use egui::{
     pos2, vec2,
 };
 
-use crate::components::{button, checkbox, icon::Icon};
+use crate::components::{button, checkbox, icon::Icon, input};
 use crate::text::{self, Spec};
 use crate::theme::{self, space};
 
@@ -240,7 +240,12 @@ pub fn editing_row(
         hover_fill: false,
         actions: RowActions::default(),
     };
-    let height = row_height(ui, width, &probe).min(theme::ROW_H * 6.0);
+    // Grow with explicit new lines (Shift+Enter) as well as wrapped text, and
+    // cap the field at six rows.
+    let lines = buffer.split('\n').count().max(1);
+    let height = row_height(ui, width, &probe)
+        .max(PAD_Y * 2.0 + lines as f32 * theme::body().line)
+        .min(theme::ROW_H * 6.0);
     let (rect, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
 
     ui.painter().rect(
@@ -253,6 +258,9 @@ pub fn editing_row(
 
     let inner = rect.shrink2(vec2(PAD_X, PAD_Y));
     let id = ui.scope_id().with(("edit", &id_salt));
+    // Plain Enter saves without inserting a newline; Shift+Enter keeps the
+    // newline and the row grows on the next frame.
+    let entered = input::consume_plain_enter(ui, id);
     let mut child = ui.new_child(
         UiBuilder::new()
             .id_salt(id)
@@ -280,7 +288,7 @@ pub fn editing_row(
 
     let (enter, escape) = ui.input(|i| {
         (
-            i.key_pressed(egui::Key::Enter) && !i.modifiers.shift,
+            entered || (i.key_pressed(egui::Key::Enter) && !i.modifiers.shift),
             i.key_pressed(egui::Key::Escape),
         )
     });

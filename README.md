@@ -13,6 +13,8 @@ network, no sync.
 | ![Todo](docs/screenshots/todo.png) | ![Notes](docs/screenshots/notes.png) |
 | **Archived** | **Reports** |
 | ![Archived](docs/screenshots/archived.png) | ![Reports](docs/screenshots/reports.png) |
+| **Preferences** | **Rail collapsed to icons** |
+| ![Preferences](docs/screenshots/preferences.png) | ![Rail collapsed](docs/screenshots/rail-collapsed.png) |
 
 ## Download
 

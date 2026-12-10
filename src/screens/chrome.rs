@@ -133,30 +133,66 @@ pub fn list<R>(
         .inner
 }
 
+pub struct ComposerOutcome {
+    /// Height the composer occupies, so the divider and list can move down.
+    pub height: f32,
+}
+
+/// Height of the notes composer: one row per newline, capped at six rows.
+pub fn composer_height(text: &str) -> f32 {
+    let rows = text.split('\n').count().clamp(1, 6);
+    space::S8 * 2.0 + rows as f32 * theme::field().line
+}
+
 /// The row under the topbar: a full-width input plus its hugging action button.
 impl EnvelistApp {
-    pub(crate) fn composer_row(&mut self, ui: &mut Ui, content: Rect, route: Route) -> bool {
+    pub(crate) fn composer_row(
+        &mut self,
+        ui: &mut Ui,
+        content: Rect,
+        route: Route,
+    ) -> ComposerOutcome {
+        let multiline = route == Route::Notes;
+        let rows = self.composer.split('\n').count().clamp(1, 6);
+        let height = if multiline {
+            composer_height(&self.composer)
+        } else {
+            theme::FIELD_H
+        };
         let row = Rect::from_min_size(
             pos2(content.left() + theme::CONTENT_PAD_X, content.top() + 84.0),
-            vec2(content.width() - theme::CONTENT_PAD_X * 2.0, theme::FIELD_H),
+            vec2(content.width() - theme::CONTENT_PAD_X * 2.0, height),
         );
         let label = route.action_label();
         let width = button::hugging_width(ui, label, ButtonStyle::Primary);
         let button_rect = Rect::from_min_size(
             pos2(row.right() - width, row.top()),
-            vec2(width, row.height()),
+            vec2(width, theme::FIELD_H),
         );
         let input_rect =
             Rect::from_min_max(row.min, pos2(button_rect.left() - space::S8, row.bottom()));
 
-        let outcome = input::field(
-            ui,
-            ("composer", route.path()),
-            input_rect,
-            &mut self.composer,
-            route.placeholder(),
-            self.focus_composer,
-        );
+        let id_salt = ("composer", route.path());
+        let outcome = if multiline {
+            input::multiline_field(
+                ui,
+                id_salt,
+                input_rect,
+                &mut self.composer,
+                route.placeholder(),
+                self.focus_composer,
+                rows,
+            )
+        } else {
+            input::field(
+                ui,
+                id_salt,
+                input_rect,
+                &mut self.composer,
+                route.placeholder(),
+                self.focus_composer,
+            )
+        };
         self.focus_composer = false;
         self.text_focused = outcome.focused;
 
@@ -172,17 +208,12 @@ impl EnvelistApp {
 
         if outcome.escaped {
             self.composer.clear();
-            return false;
-        }
-        if clicked && self.composer.trim().is_empty() {
+        } else if clicked && self.composer.trim().is_empty() {
             self.focus_composer = true;
-            return false;
-        }
-        if outcome.submitted || clicked {
+        } else if outcome.submitted || clicked {
             self.submit_composer();
-            return true;
         }
-        false
+        ComposerOutcome { height }
     }
 
     /// Archived's row: archive search plus the design's ghost "Clear filters".

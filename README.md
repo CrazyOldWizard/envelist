@@ -42,7 +42,8 @@ The left rail is the only navigation; there are four routes.
 - **Todo** — open todos with a checkbox and a compact age. Tick one and the row
   shows as done for about 600 ms, then leaves the list. `Ctrl+Z` within five
   seconds brings it back.
-- **Notes** — plain text rows, no checkbox, relative timestamps.
+- **Notes** — plain text rows, no checkbox, relative timestamps. Notes can span
+  lines: `Shift+Enter` adds one and the field grows; `Enter` saves.
 - **Archived** — done todos, newest first. Restore puts one back in Todo. The
   search field filters the archive.
 - **Reports** — four counters over the last 7 days, 30 days or all time, a
@@ -75,6 +76,7 @@ id · text · kind: todo | note · done · created_at · done_at
 | Key | Action |
 |---|---|
 | `Enter` | Save the entry (composer or inline edit) and open the next line |
+| `Shift+Enter` | Insert a new line in a note; the notes field grows as it fills |
 | `Esc` | Close the composer, or cancel an inline edit |
 | `Ctrl+Z` | Undo the last tick, within five seconds |
 | `Ctrl+N` | New note — jumps to Notes and focuses the composer |
@@ -94,8 +96,10 @@ Hovering any row reveals its actions: restore (Archived), edit, and delete.
 
 - **Size** — the body size, from 11 to 20 px. The whole type scale follows it.
 - **Font** — any family installed on the machine, or the bundled Inter.
+- **Clock** — archived times use a 12-hour clock by default; choose 24-hour here.
 - **Colors** — every token in the theme can be overridden, with a live preview.
   Unset tokens keep the design value, and **Reset colors** clears the overrides.
+- **Done** — sits at the bottom right of the window and closes Preferences.
 - **Stay on top** — keeps the window above other windows.
 - **Placement** — *Center on this screen*, plus automatic restore of the last
   size and position.

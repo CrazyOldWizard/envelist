@@ -25,13 +25,14 @@ impl EnvelistApp {
             content,
             Route::Todo.title(),
             &self.todo_summary(now),
-            &format!("{}K search", crate::platform::MOD),
+            &format!("{} search", crate::platform::shortcut("K")),
         );
-        self.composer_row(ui, content, Route::Todo);
-        chrome::divider(ui, content, content.top() + 136.0);
+        let composer = self.composer_row(ui, content, Route::Todo);
+        let divider_y = content.top() + 84.0 + composer.height + 16.0;
+        chrome::divider(ui, content, divider_y);
 
         let rows = self.todo_rows(now);
-        let area = chrome::list_rect(content, 153.0);
+        let area = chrome::list_rect(content, divider_y - content.top() + 17.0);
 
         if rows.is_empty() {
             empty_state::empty_state(
@@ -148,8 +149,8 @@ impl EnvelistApp {
             ui,
             content,
             &format!(
-                "Enter saves · {}Z undo tick · double-click to edit",
-                crate::platform::MOD
+                "Enter saves · {} undo tick · double-click to edit",
+                crate::platform::shortcut("Z")
             ),
             self.store.last_error(),
         );
@@ -169,7 +170,13 @@ impl EnvelistApp {
                 meta: if entry.done {
                     entry
                         .done_at
-                        .map(|done_at| time_fmt::done_meta(done_at, now.with_timezone(&Local)))
+                        .map(|done_at| {
+                            time_fmt::done_meta(
+                                done_at,
+                                now.with_timezone(&Local),
+                                self.settings.clock,
+                            )
+                        })
                         .unwrap_or_else(|| time_fmt::age(entry.created_at, now))
                 } else {
                     time_fmt::age(entry.created_at, now)

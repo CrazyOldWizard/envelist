@@ -27,7 +27,7 @@ impl EnvelistApp {
             content,
             Route::Archived.title(),
             &self.archived_summary(),
-            &format!("{}K to search", crate::platform::MOD),
+            &format!("{} to search", crate::platform::shortcut("K")),
         );
         self.search_row(ui, content);
         chrome::divider(ui, content, content.top() + 136.0);
@@ -160,8 +160,8 @@ impl EnvelistApp {
             ui,
             content,
             &format!(
-                "{}Shift+R restore · {} delete permanently · double-click to edit",
-                crate::platform::MOD,
+                "{} restore · {} delete permanently · double-click to edit",
+                crate::platform::shortcut("Shift+R"),
                 crate::platform::DELETE
             ),
             self.store.last_error(),
@@ -186,7 +186,7 @@ impl EnvelistApp {
                 text: entry.text.clone(),
                 meta: entry
                     .done_at
-                    .map(|done_at| time_fmt::done_meta(done_at, now))
+                    .map(|done_at| time_fmt::done_meta(done_at, now, self.settings.clock))
                     .unwrap_or_default(),
             })
             .collect()

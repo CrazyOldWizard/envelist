@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
@@ -21,6 +22,16 @@ pub struct WindowState {
     pub h: f32,
 }
 
+/// Clock used by archived entry times. Twelve-hour is the default.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Clock {
+    #[default]
+    #[serde(rename = "12h")]
+    TwelveHour,
+    #[serde(rename = "24h")]
+    TwentyFourHour,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -29,6 +40,7 @@ pub struct Settings {
     pub body_size: f32,
     /// `#rrggbb` overrides keyed by token name; missing tokens use the design.
     pub colors: BTreeMap<String, String>,
+    pub clock: Clock,
     pub always_on_top: bool,
     pub window: Option<WindowState>,
     /// Rail shows icons only when true.
@@ -41,6 +53,7 @@ impl Default for Settings {
             font_family: None,
             body_size: theme::DEFAULT_BODY,
             colors: BTreeMap::new(),
+            clock: Clock::TwelveHour,
             always_on_top: false,
             window: None,
             rail_collapsed: false,
@@ -89,6 +102,7 @@ impl Settings {
         self.font_family = None;
         self.body_size = theme::DEFAULT_BODY;
         self.colors.clear();
+        self.clock = Clock::TwelveHour;
     }
 
     pub fn rail_width(&self) -> f32 {
@@ -127,9 +141,12 @@ fn query_face(db: &fontdb::Database, name: &str, weight: fontdb::Weight) -> Opti
         style: fontdb::Style::Normal,
     };
     let id = db.query(&query)?;
-    db.with_face_data(id, |data, index| FontFace {
-        bytes: data.to_vec(),
-        index,
+    db.with_face_data(id, |data, index| {
+        let mut font = egui::FontData::from_owned(data.to_vec());
+        font.index = index;
+        FontFace {
+            data: Arc::new(font),
+        }
     })
 }
 
@@ -228,7 +245,18 @@ mod tests {
         assert_eq!(settings.body_size, theme::DEFAULT_BODY);
         assert!(settings.font_family.is_none());
         assert!(settings.colors.is_empty());
+        assert_eq!(settings.clock, Clock::TwelveHour);
         assert!(!settings.always_on_top);
+    }
+
+    #[test]
+    fn clock_round_trips_as_12h_or_24h() {
+        let twelve: Settings = serde_json::from_str(r#"{"clock":"12h"}"#).unwrap();
+        assert_eq!(twelve.clock, Clock::TwelveHour);
+        let twenty_four: Settings = serde_json::from_str(r#"{"clock":"24h"}"#).unwrap();
+        assert_eq!(twenty_four.clock, Clock::TwentyFourHour);
+        let saved = serde_json::to_string(&twenty_four).unwrap();
+        assert!(saved.contains(r#""clock":"24h""#));
     }
 
     #[test]
@@ -252,10 +280,12 @@ mod tests {
         settings
             .colors
             .insert("primary".to_owned(), "#123456".to_owned());
+        settings.clock = Clock::TwentyFourHour;
         settings.reset_look();
         assert!(settings.font_family.is_none());
         assert_eq!(settings.body_size, theme::DEFAULT_BODY);
         assert!(settings.colors.is_empty());
+        assert_eq!(settings.clock, Clock::TwelveHour);
     }
 
     #[test]

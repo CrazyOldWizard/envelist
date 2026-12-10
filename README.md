@@ -52,6 +52,8 @@ Every row can be **edited** (double-click it, or use the pencil that appears on
 hover) and **deleted** (the trash icon, confirmed inline in the row). Editing
 happens in place: `Enter` saves, `Esc` cancels, clicking away saves.
 
+The gear at the bottom of the rail opens **Preferences** in the content area.
+
 Archiving is derived, not stored: a todo appears under Archived because its
 `done` flag is set. Ticking never destroys anything, and restoring is just the
 inverse of ticking.
@@ -78,6 +80,36 @@ id · text · kind: todo | note · done · created_at · done_at
 | `Ctrl+K` | Search — reserved; the search screen is not built yet |
 
 Hovering any row reveals its actions: restore (Archived), edit, and delete.
+
+## Preferences
+
+The gear at the bottom-left of the rail replaces the content area with a
+preferences page; `Esc` or any tab returns to the lists. Everything saves
+automatically.
+
+- **Size** — the body size, from 11 to 20 px. The whole type scale follows it.
+- **Font** — any family installed on the machine, or the bundled Inter.
+- **Colors** — every token in the theme can be overridden, with a live preview.
+  Unset tokens keep the design value, and **Reset colors** clears the overrides.
+- **Stay on top** — keeps the window above other windows.
+- **Placement** — *Center on this screen*, plus automatic restore of the last
+  size and position.
+
+The last window size and position are remembered. On startup the saved rectangle
+is checked against the connected monitors; if it no longer intersects one (the
+monitor was unplugged, for example), the window reopens at the same size,
+centered on the primary display.
+
+Preferences live in the OS config folder, separate from your entries:
+
+| OS | Path |
+|---|---|
+| Windows | `%APPDATA%\Envelist\settings.json` |
+| Linux | `~/.config/Envelist/settings.json` |
+| macOS | `~/Library/Application Support/Envelist/settings.json` |
+
+It is plain JSON, so it can be copied between machines or deleted to go back to
+the defaults.
 
 On macOS the hints read `⌘` and `⌫`; the same bindings work on both platforms.
 
@@ -161,12 +193,14 @@ runtime data to install.
 ```
 src/
   main.rs            window setup, icon, entry point
-  theme.rs           every colour, type size, spacing and radius token
+  theme.rs           every color, type size, spacing and radius token
   app.rs             route state, keyboard map, tick/undo windows
   model.rs           entries, JSON store, atomic save
+  settings.rs        preferences, window geometry validation, system fonts
   reports.rs         period windows, counters, per-day series, CSV
   components/        Button, Checkbox, Input, Tab, Entry row, Icon, Stat card
-  screens/           rail, chrome, Todo, Notes, Archived, Reports, empty states
+  screens/           rail, chrome, Todo, Notes, Archived, Reports, Preferences,
+                     empty states
   text.rs            text layout helpers (explicit line heights)
   platform.rs        platform-specific shortcut glyphs
   time_fmt.rs        relative times, compact durations
@@ -184,7 +218,7 @@ The visual design is a FigCraft file, committed at
 implementation and the source stay in one place. It is provenance only — the
 build never reads it.
 
-- `src/theme.rs` is the single source of truth for colour, type, spacing and
+- `src/theme.rs` is the single source of truth for color, type, spacing and
   radii. No screen hardcodes a hex value or a type size.
 - `figcraft.connect.json` maps each design component and screen (by node id) to
   the Rust file that implements it.
@@ -197,6 +231,9 @@ build never reads it.
 - The design's `Text subtle` token is `#A0A6AF`, not the `#80848E` from some
   older Discord-derived palettes; the latter measures 3.38:1 on the background
   and would fail the contrast rule the app holds itself to.
+- The Preferences page has no counterpart in the design set. It reuses the same
+  topbar, padding, divider, cards and controls rather than introducing new
+  components.
 
 ## Accessibility
 

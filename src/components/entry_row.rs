@@ -85,16 +85,20 @@ pub struct RowOutcome {
 }
 
 fn text_spec(done: bool) -> Spec {
-    let color = if done { theme::TEXT_MUTED } else { theme::TEXT };
-    let spec = Spec::new(theme::regular(theme::BODY), theme::BODY.line, color);
+    let color = if done {
+        theme::p().text_muted
+    } else {
+        theme::p().text
+    };
+    let spec = Spec::new(theme::regular(theme::body()), theme::body().line, color);
     if done { spec.strike() } else { spec }
 }
 
 fn meta_spec() -> Spec {
     Spec::new(
-        theme::regular(theme::META),
-        theme::META.line,
-        theme::TEXT_SUBTLE,
+        theme::regular(theme::meta()),
+        theme::meta().line,
+        theme::p().text_subtle,
     )
 }
 
@@ -130,10 +134,10 @@ pub fn display_row(
     let painter = ui.painter();
     let radius = CornerRadius::same(theme::radius::MD);
     if spec.hover_fill && pointer_inside {
-        painter.rect_filled(rect, radius, theme::HOVER);
+        painter.rect_filled(rect, radius, theme::p().hover);
     }
 
-    let box_top = rect.top() + PAD_Y + (theme::BODY.line - BOX) / 2.0;
+    let box_top = rect.top() + PAD_Y + (theme::body().line - BOX) / 2.0;
     let mut outcome = RowOutcome::default();
 
     if spec.checkbox {
@@ -157,7 +161,7 @@ pub fn display_row(
         painter,
         Rect::from_min_size(
             pos2(rect.right() - actions_w - 120.0, rect.top() + PAD_Y),
-            vec2(120.0, theme::META.line),
+            vec2(120.0, theme::meta().line),
         ),
         Align2::RIGHT_TOP,
         &meta_spec(),
@@ -183,16 +187,16 @@ pub fn display_row(
                 painter.rect_filled(
                     box_rect,
                     CornerRadius::same(theme::radius::SM),
-                    theme::SELECTED,
+                    theme::p().selected,
                 );
             }
             icon.paint(
                 ui,
                 Rect::from_center_size(box_rect.center(), vec2(theme::ICON, theme::ICON)),
                 if response.hovered() {
-                    theme::TEXT
+                    theme::p().text
                 } else {
-                    theme::TEXT_MUTED
+                    theme::p().text_muted
                 },
             );
         }
@@ -242,8 +246,8 @@ pub fn editing_row(
     ui.painter().rect(
         rect,
         CornerRadius::same(theme::radius::MD),
-        theme::INPUT,
-        Stroke::new(theme::FOCUS_STROKE, theme::FOCUS),
+        theme::p().input,
+        Stroke::new(theme::FOCUS_STROKE, theme::p().focus),
         StrokeKind::Inside,
     );
 
@@ -255,14 +259,16 @@ pub fn editing_row(
             .max_rect(inner)
             .layout(Layout::top_down(egui::Align::Min)),
     );
-    let rows = ((height - PAD_Y * 2.0) / theme::BODY.line).round().max(1.0) as usize;
+    let rows = ((height - PAD_Y * 2.0) / theme::body().line)
+        .round()
+        .max(1.0) as usize;
     let response = child.add(
         TextEdit::multiline(buffer)
             .id(id)
             .frame(egui::Frame::NONE)
             .margin(Margin::ZERO)
-            .font(theme::regular(theme::BODY))
-            .text_color(theme::TEXT)
+            .font(theme::regular(theme::body()))
+            .text_color(theme::p().text)
             .desired_width(inner.width())
             .desired_rows(rows)
             .cursor_at_end(true),
@@ -304,10 +310,14 @@ pub fn confirm_row(
     painter.rect_filled(
         rect,
         CornerRadius::same(theme::radius::MD),
-        theme::SURFACE_RAISED,
+        theme::p().surface_raised,
     );
 
-    let prompt_spec = Spec::new(theme::regular(theme::BODY), theme::BODY.line, theme::TEXT);
+    let prompt_spec = Spec::new(
+        theme::regular(theme::body()),
+        theme::body().line,
+        theme::p().text,
+    );
     text::draw(
         painter,
         Rect::from_min_size(

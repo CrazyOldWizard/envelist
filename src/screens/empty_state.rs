@@ -9,7 +9,7 @@ use crate::theme;
 pub fn empty_state(ui: &Ui, area: Rect, icon: Icon, title: &str, body: &str) {
     let rect = Rect::from_center_size(area.center(), vec2(area.width().min(672.0), 176.0));
     let painter = ui.painter();
-    painter.rect_filled(rect, CornerRadius::ZERO, theme::SURFACE);
+    painter.rect_filled(rect, CornerRadius::ZERO, theme::p().surface);
 
     icon.paint(
         ui,
@@ -17,12 +17,12 @@ pub fn empty_state(ui: &Ui, area: Rect, icon: Icon, title: &str, body: &str) {
             pos2(rect.center().x - 10.0, rect.top() + 40.0),
             vec2(20.0, 20.0),
         ),
-        theme::TEXT_SUBTLE,
+        theme::p().text_subtle,
     );
     let title_spec = Spec::new(
-        theme::semibold(theme::TITLE_SMALL),
-        theme::TITLE_SMALL.line,
-        theme::TEXT,
+        theme::semibold(theme::title_small()),
+        theme::title_small().line,
+        theme::p().text,
     );
     text::draw(
         painter,
@@ -36,9 +36,9 @@ pub fn empty_state(ui: &Ui, area: Rect, icon: Icon, title: &str, body: &str) {
     );
 
     let body_spec = Spec::new(
-        theme::regular(theme::SUB),
-        theme::SUB.line,
-        theme::TEXT_MUTED,
+        theme::regular(theme::sub()),
+        theme::sub().line,
+        theme::p().text_muted,
     );
     text::draw_wrapped(
         painter,

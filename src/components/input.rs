@@ -27,7 +27,7 @@ pub fn field(
     let painter = ui.painter().clone();
     let radius = CornerRadius::same(theme::radius::MD);
 
-    painter.rect_filled(rect, radius, theme::INPUT);
+    painter.rect_filled(rect, radius, theme::p().input);
 
     let inner = rect.shrink2(egui::vec2(space::S12, space::S8));
     let mut child = ui.new_child(
@@ -41,12 +41,12 @@ pub fn field(
             .id(id)
             .frame(egui::Frame::NONE)
             .margin(egui::Margin::ZERO)
-            .font(theme::regular(theme::FIELD))
-            .text_color(theme::TEXT)
+            .font(theme::regular(theme::field()))
+            .text_color(theme::p().text)
             .hint_text(
                 RichText::new(placeholder)
-                    .font(theme::regular(theme::FIELD))
-                    .color(theme::TEXT_SUBTLE),
+                    .font(theme::regular(theme::field()))
+                    .color(theme::p().text_subtle),
             )
             .desired_width(f32::INFINITY)
             .align(egui::Align2::LEFT_CENTER),
@@ -60,7 +60,7 @@ pub fn field(
         painter.rect_stroke(
             rect,
             radius,
-            Stroke::new(theme::FOCUS_STROKE, theme::FOCUS),
+            Stroke::new(theme::FOCUS_STROKE, theme::p().focus),
             StrokeKind::Inside,
         );
     }

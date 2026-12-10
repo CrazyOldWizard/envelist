@@ -24,9 +24,9 @@ pub fn tab(
     let radius = CornerRadius::same(theme::radius::SM);
 
     let fill = if active {
-        theme::SELECTED
+        theme::p().selected
     } else if hovered {
-        theme::HOVER
+        theme::p().hover
     } else {
         Color32::TRANSPARENT
     };
@@ -35,9 +35,9 @@ pub fn tab(
     }
 
     let color = if active || hovered {
-        theme::TEXT
+        theme::p().text
     } else {
-        theme::TEXT_MUTED
+        theme::p().text_muted
     };
     let icon_rect = Rect::from_min_size(
         egui::pos2(
@@ -55,14 +55,14 @@ pub fn tab(
         ),
         egui::pos2(rect.right() - space::S12, rect.bottom()),
     );
-    let spec = Spec::new(theme::semibold(theme::LABEL), theme::LABEL.line, color);
+    let spec = Spec::new(theme::semibold(theme::label()), theme::label().line, color);
     text::draw(painter, label_rect, Align2::LEFT_CENTER, &spec, label);
 
     if response.has_focus() {
         painter.rect_stroke(
             rect,
             radius,
-            egui::Stroke::new(theme::FOCUS_STROKE, theme::FOCUS),
+            egui::Stroke::new(theme::FOCUS_STROKE, theme::p().focus),
             StrokeKind::Outside,
         );
     }

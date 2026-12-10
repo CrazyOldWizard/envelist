@@ -18,7 +18,11 @@ pub fn topbar(ui: &Ui, content: Rect, title: &str, summary: &str, hint: &str) {
     let right = content.right() - theme::CONTENT_PAD_X;
     let top = content.top() + theme::CONTENT_PAD_Y;
 
-    let title_spec = Spec::new(theme::regular(theme::H2), theme::H2.line, theme::TEXT);
+    let title_spec = Spec::new(
+        theme::regular(theme::h2()),
+        theme::h2().line,
+        theme::p().text,
+    );
     text::draw(
         painter,
         Rect::from_min_size(pos2(left, top), vec2(320.0, 28.0)),
@@ -28,9 +32,9 @@ pub fn topbar(ui: &Ui, content: Rect, title: &str, summary: &str, hint: &str) {
     );
 
     let summary_spec = Spec::new(
-        theme::regular(theme::SUMMARY),
-        theme::SUMMARY.line,
-        theme::TEXT_MUTED,
+        theme::regular(theme::summary()),
+        theme::summary().line,
+        theme::p().text_muted,
     );
     text::draw(
         painter,
@@ -41,9 +45,9 @@ pub fn topbar(ui: &Ui, content: Rect, title: &str, summary: &str, hint: &str) {
     );
 
     let hint_spec = Spec::new(
-        theme::regular(theme::SUMMARY),
-        theme::SUMMARY.line,
-        theme::TEXT_SUBTLE,
+        theme::regular(theme::summary()),
+        theme::summary().line,
+        theme::p().text_subtle,
     );
     // Below this width the hint would collide with the title block.
     if content.width() >= 640.0 {
@@ -83,7 +87,7 @@ pub fn divider(ui: &Ui, content: Rect, y: f32) {
         ),
     );
     ui.painter()
-        .rect_filled(rect, egui::CornerRadius::ZERO, theme::BORDER);
+        .rect_filled(rect, egui::CornerRadius::ZERO, theme::p().border);
 }
 
 pub fn bottom_hint(ui: &Ui, content: Rect, hint: &str, error: Option<&str>) {
@@ -95,10 +99,14 @@ pub fn bottom_hint(ui: &Ui, content: Rect, hint: &str, error: Option<&str>) {
         vec2(content.width() - theme::CONTENT_PAD_X * 2.0, 16.0),
     );
     let (message, color) = match error {
-        Some(error) => (error, theme::DANGER_TEXT),
-        None => (hint, theme::TEXT_SUBTLE),
+        Some(error) => (error, theme::p().danger_text),
+        None => (hint, theme::p().text_subtle),
     };
-    let spec = Spec::new(theme::regular(theme::SUMMARY), theme::SUMMARY.line, color);
+    let spec = Spec::new(
+        theme::regular(theme::summary()),
+        theme::summary().line,
+        color,
+    );
     text::draw(ui.painter(), rect, Align2::LEFT_CENTER, &spec, message);
 }
 

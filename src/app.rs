@@ -11,6 +11,7 @@ use crate::reports::{Period, Report};
 use crate::route::Route;
 use crate::settings::{self, Settings, WindowState};
 use crate::theme;
+use crate::update::{self, Status as UpdateStatus};
 
 /// How long a ticked row stays visible in its Done state.
 const LINGER: Duration = Duration::from_millis(600);
@@ -81,6 +82,8 @@ pub struct EnvelistApp {
     pub last_settings_save: Instant,
     pub theme_dirty: bool,
     pub color_inputs: BTreeMap<String, ColorInputs>,
+    pub update_status: UpdateStatus,
+    update_rx: Option<std::sync::mpsc::Receiver<UpdateStatus>>,
     pub font_faces: Option<LoadedFonts>,
     pub font_families: Option<Vec<String>>,
     pub font_error: bool,
@@ -117,6 +120,8 @@ impl EnvelistApp {
             last_settings_save: Instant::now(),
             theme_dirty: true,
             color_inputs: BTreeMap::new(),
+            update_status: UpdateStatus::Idle,
+            update_rx: None,
             font_faces: None,
             font_families: None,
             font_error: false,
@@ -251,6 +256,42 @@ impl EnvelistApp {
         self.settings.colors.insert(key.to_owned(), hex);
         self.theme_dirty = true;
         self.settings_dirty = true;
+    }
+
+    /// Starts the GitHub release check on a worker thread; the result is picked
+    /// up by `poll_updates` on a later frame.
+    pub(crate) fn check_for_updates(&mut self, ctx: &Context) {
+        if matches!(self.update_status, UpdateStatus::Checking) {
+            return;
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        self.update_rx = Some(rx);
+        self.update_status = UpdateStatus::Checking;
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            let status = update::check();
+            if tx.send(status).is_ok() {
+                ctx.request_repaint();
+            }
+        });
+    }
+
+    fn poll_updates(&mut self) {
+        let Some(rx) = &self.update_rx else {
+            return;
+        };
+        match rx.try_recv() {
+            Ok(status) => {
+                self.update_status = status;
+                self.update_rx = None;
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => {}
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                self.update_status =
+                    UpdateStatus::Failed("the update check stopped unexpectedly".to_owned());
+                self.update_rx = None;
+            }
+        }
     }
 
     pub(crate) fn request_delete(&mut self, id: &str) {
@@ -516,6 +557,7 @@ impl eframe::App for EnvelistApp {
             self.apply_theme(&ctx);
         }
         self.expire(&ctx);
+        self.poll_updates();
         self.track_window(&ctx);
         self.flush_settings();
         self.shortcuts(&ctx);

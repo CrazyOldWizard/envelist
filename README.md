@@ -5,8 +5,8 @@ when you need one, an archive that fills itself as you tick things off, and a
 small report on what you finished.
 
 Rust + [`eframe`/`egui`](https://github.com/emilk/egui), one native window that
-opens at 1000×680 and resizes down to 720×480. Dark theme only. No accounts, no
-network, no sync.
+opens at 1000×680 and resizes down to 720×480. Dark theme only. No accounts and
+no sync; the only network request is the update check you run from Preferences.
 
 | Todo | Notes |
 |---|---|
@@ -116,6 +116,9 @@ Hovering any row reveals its actions: restore (Archived), edit, and delete.
 - **Stay on top** — keeps the window above other windows.
 - **Placement** — *Center on this screen*, plus automatic restore of the last
   size and position.
+- **Updates** — *Check for updates* asks the public GitHub releases API for the
+  latest published release. If it is newer, the release page opens in your
+  browser; nothing downloads or installs on its own.
 - **Rail** — the collapse button above the gear toggles icons-only mode; the
   setting is remembered.
 
@@ -152,7 +155,8 @@ throwaway folder for testing); the app then reads and writes
 Writes are atomic (temp file + rename) after every change. Keeping the file in
 Documents means whatever backs that folder up — including OneDrive or iCloud
 Drive — also backs up your entries. macOS asks once for permission to access
-Documents. The app never syncs and never touches the network.
+Documents. The app never syncs and only touches the network when you ask it to
+check GitHub for a newer release.
 
 The file is plain JSON, so it is easy to inspect, back up, or hand-edit:
 
@@ -224,6 +228,7 @@ src/
   model.rs           entries, JSON store, atomic save
   settings.rs        preferences, window geometry validation, system fonts
   reports.rs         period windows, counters, per-day series, CSV
+  update.rs          GitHub release check, run off the UI thread
   components/        Button, Checkbox, Input, Tab, Entry row, Icon, Stat card
   screens/           rail, chrome, Todo, Notes, Archived, Reports, Preferences,
                      empty states

@@ -11,6 +11,7 @@ mod settings;
 mod text;
 mod theme;
 mod time_fmt;
+mod update;
 
 use crate::theme::{MIN_H, MIN_W};
 

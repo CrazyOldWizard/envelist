@@ -11,6 +11,7 @@ use crate::components::slider;
 use crate::screens::chrome;
 use crate::settings::Clock;
 use crate::theme::{self, space};
+use crate::update::Status as UpdateStatus;
 
 pub fn screen(app: &mut EnvelistApp, ui: &mut Ui, content: Rect) {
     if app.font_families.is_none() {
@@ -39,6 +40,8 @@ pub fn screen(app: &mut EnvelistApp, ui: &mut Ui, content: Rect) {
             appearance(app, ui);
             ui.add_space(space::S16);
             window_section(app, ui);
+            ui.add_space(space::S16);
+            updates(app, ui);
             ui.add_space(space::S16);
             colors(app, ui);
             ui.add_space(space::S16);
@@ -284,6 +287,45 @@ fn window_section(app: &mut EnvelistApp, ui: &mut Ui) {
             ui,
             "Size and position are restored on the next start. If the monitor is gone, the window re-centers on the main display.",
         );
+    });
+}
+
+fn updates(app: &mut EnvelistApp, ui: &mut Ui) {
+    section(ui, "Updates", "from GitHub releases", |ui| {
+        ui.horizontal(|ui| {
+            field_label(ui, "Latest release");
+            let checking = app.update_status == UpdateStatus::Checking;
+            let label = if checking {
+                "Checking…"
+            } else {
+                "Check for updates"
+            };
+            if ui
+                .add_enabled(!checking, egui::Button::new(label))
+                .clicked()
+            {
+                app.check_for_updates(ui.ctx());
+            }
+        });
+        ui.add_space(space::S4);
+        match app.update_status.clone() {
+            UpdateStatus::Idle => caption(
+                ui,
+                "Ask GitHub for the latest published release. Nothing is downloaded automatically.",
+            ),
+            UpdateStatus::Checking => caption(ui, "Contacting GitHub…"),
+            UpdateStatus::UpToDate => caption(ui, "You are on the latest release."),
+            UpdateStatus::Available { version, url } => {
+                caption(ui, &format!("Version {version} is available."));
+                ui.add_space(space::S8);
+                if ui.button("Open the release page").clicked() {
+                    ui.ctx().open_url(egui::OpenUrl::new_tab(url));
+                }
+            }
+            UpdateStatus::Failed(err) => {
+                caption(ui, &format!("Could not check for updates: {err}"));
+            }
+        }
     });
 }
 

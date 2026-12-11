@@ -309,7 +309,7 @@ fn colors(app: &mut EnvelistApp, ui: &mut Ui) {
         }
         caption(
             ui,
-            "Unset tokens use the design defaults; overrides are stored as hex in settings.json.",
+            "Type a hex or rgb(…) value in either field to set a token precisely. Unset tokens use the design defaults; overrides are stored as hex in settings.json.",
         );
     });
 }
@@ -323,7 +323,7 @@ fn swatch(app: &mut EnvelistApp, ui: &mut Ui, key: &str, label: &str, width: f32
         .unwrap_or_else(|| app.settings.palette().get(key));
     let mut color: Color32 = current;
     ui.allocate_ui_with_layout(
-        vec2(width, 24.0),
+        vec2(width, 50.0),
         Layout::left_to_right(Align::Center),
         |ui| {
             let response = egui::color_picker::color_edit_button_srgba(
@@ -332,36 +332,93 @@ fn swatch(app: &mut EnvelistApp, ui: &mut Ui, key: &str, label: &str, width: f32
                 egui::color_picker::Alpha::Opaque,
             );
             if response.changed() {
-                app.settings
-                    .colors
-                    .insert(key.to_owned(), theme::Palette::hex(color));
-                app.theme_dirty = true;
-                app.settings_dirty = true;
+                app.set_color(key, color);
             }
             ui.add_space(space::S12);
-            // A fixed hex column keeps the value clear of the next swatch.
-            let hex_width = 64.0;
-            let label_width = (width - response.rect.width() - space::S12 - hex_width).max(60.0);
-            ui.allocate_ui_with_layout(
-                vec2(label_width, 24.0),
-                Layout::left_to_right(Align::Center),
-                |ui| {
-                    ui.label(
-                        RichText::new(label)
-                            .font(theme::regular(theme::summary()))
-                            .color(theme::p().text),
-                    );
-                },
-            );
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            ui.vertical(|ui| {
                 ui.label(
-                    RichText::new(theme::Palette::hex(current))
-                        .font(theme::mono(theme::code()))
-                        .color(theme::p().text_subtle),
+                    RichText::new(label)
+                        .font(theme::regular(theme::summary()))
+                        .color(theme::p().text),
                 );
+                ui.add_space(space::S4);
+                ui.horizontal(|ui| {
+                    color_fields(app, ui, key, current, width - 60.0);
+                });
             });
         },
     );
+}
+
+/// Editable hex and RGB values beside a swatch. Valid text applies live; text
+/// that does not parse is left alone until the field loses focus, then reset.
+fn color_fields(app: &mut EnvelistApp, ui: &mut Ui, key: &str, current: Color32, width: f32) {
+    let hex_id = ui.scope_id().with(("color-hex", key));
+    let rgb_id = ui.scope_id().with(("color-rgb", key));
+    let hex_focused = ui.memory(|memory| memory.has_focus(hex_id));
+    let rgb_focused = ui.memory(|memory| memory.has_focus(rgb_id));
+
+    let canonical_hex = theme::Palette::hex(current);
+    let canonical_rgb = theme::rgb_text(current);
+    let mut hex = if hex_focused {
+        app.color_inputs
+            .get(key)
+            .map(|inputs| inputs.hex.clone())
+            .unwrap_or_else(|| canonical_hex.clone())
+    } else {
+        canonical_hex.clone()
+    };
+    let mut rgb = if rgb_focused {
+        app.color_inputs
+            .get(key)
+            .map(|inputs| inputs.rgb.clone())
+            .unwrap_or_else(|| canonical_rgb.clone())
+    } else {
+        canonical_rgb.clone()
+    };
+
+    let hex_width = 92.0;
+    let rgb_width = (width - hex_width - space::S8).max(120.0);
+
+    let hex_response = ui.add(
+        egui::TextEdit::singleline(&mut hex)
+            .id(hex_id)
+            .font(theme::mono(theme::code()))
+            .text_color(theme::p().text)
+            .hint_text("Hex")
+            .desired_width(hex_width)
+            .margin(egui::Margin::symmetric(6, 4)),
+    );
+    if hex_response.changed()
+        && let Some(color) = theme::parse_hex(&hex)
+    {
+        app.set_color(key, color);
+    }
+    if hex_response.lost_focus() && theme::parse_hex(&hex).is_none() {
+        hex = canonical_hex;
+    }
+
+    let rgb_response = ui.add(
+        egui::TextEdit::singleline(&mut rgb)
+            .id(rgb_id)
+            .font(theme::mono(theme::code()))
+            .text_color(theme::p().text)
+            .hint_text("rgb(0, 0, 0)")
+            .desired_width(rgb_width)
+            .margin(egui::Margin::symmetric(6, 4)),
+    );
+    if rgb_response.changed()
+        && let Some(color) = theme::parse_rgb(&rgb)
+    {
+        app.set_color(key, color);
+    }
+    if rgb_response.lost_focus() && theme::parse_rgb(&rgb).is_none() {
+        rgb = canonical_rgb;
+    }
+
+    let inputs = app.color_inputs.entry(key.to_owned()).or_default();
+    inputs.hex = hex;
+    inputs.rgb = rgb;
 }
 
 fn footer(app: &mut EnvelistApp, ui: &mut Ui) {

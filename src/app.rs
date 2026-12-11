@@ -1,5 +1,6 @@
 //! App state, keyboard map, rail-derived copy and route dispatch.
 
+use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Local};
@@ -42,6 +43,14 @@ pub struct LoadedFonts {
     pub bold: theme::FontFace,
 }
 
+/// Editable text for one color token in Preferences. The buffers live here so
+/// typing survives the per-frame rebuild of the preferences page.
+#[derive(Debug, Default, Clone)]
+pub struct ColorInputs {
+    pub hex: String,
+    pub rgb: String,
+}
+
 pub struct EnvelistApp {
     pub route: Route,
     pub store: Store,
@@ -65,6 +74,7 @@ pub struct EnvelistApp {
     pub settings_dirty: bool,
     pub last_settings_save: Instant,
     pub theme_dirty: bool,
+    pub color_inputs: BTreeMap<String, ColorInputs>,
     pub font_faces: Option<LoadedFonts>,
     pub font_families: Option<Vec<String>>,
     pub font_error: bool,
@@ -96,6 +106,7 @@ impl EnvelistApp {
             settings_dirty: false,
             last_settings_save: Instant::now(),
             theme_dirty: true,
+            color_inputs: BTreeMap::new(),
             font_faces: None,
             font_families: None,
             font_error: false,
@@ -218,6 +229,17 @@ impl EnvelistApp {
 
     pub(crate) fn cancel_edit(&mut self) {
         self.editing = None;
+    }
+
+    /// Stores one color-token override and marks the theme for a rebuild.
+    pub(crate) fn set_color(&mut self, key: &str, color: egui::Color32) {
+        let hex = theme::Palette::hex(color);
+        if self.settings.colors.get(key) == Some(&hex) {
+            return;
+        }
+        self.settings.colors.insert(key.to_owned(), hex);
+        self.theme_dirty = true;
+        self.settings_dirty = true;
     }
 
     pub(crate) fn request_delete(&mut self, id: &str) {

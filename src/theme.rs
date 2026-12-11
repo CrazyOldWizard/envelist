@@ -190,6 +190,34 @@ pub fn parse_hex(value: &str) -> Option<Color32> {
     Some(Color32::from_rgb(r, g, b))
 }
 
+/// Accepts `rgb(88, 101, 242)`, `88, 101, 242` and the same with `rgb` but no
+/// parentheses. Components must be decimal bytes.
+pub fn parse_rgb(value: &str) -> Option<Color32> {
+    let value = value.trim();
+    let value = value
+        .strip_prefix("rgb")
+        .or_else(|| value.strip_prefix("RGB"))
+        .unwrap_or(value)
+        .trim();
+    let value = value
+        .strip_prefix('(')
+        .and_then(|rest| rest.strip_suffix(')'))
+        .unwrap_or(value);
+    let mut parts = value.split(',').map(|part| part.trim().parse::<u8>());
+    let r = parts.next()?.ok()?;
+    let g = parts.next()?.ok()?;
+    let b = parts.next()?.ok()?;
+    if parts.next().is_some() {
+        return None;
+    }
+    Some(Color32::from_rgb(r, g, b))
+}
+
+/// The same color in `rgb(r, g, b)` form, for the editable field.
+pub fn rgb_text(color: Color32) -> String {
+    format!("rgb({}, {}, {})", color.r(), color.g(), color.b())
+}
+
 // ---------------------------------------------------------------------------
 // Geometry
 // ---------------------------------------------------------------------------
@@ -684,6 +712,21 @@ mod tests {
         assert_eq!(palette.primary, Color32::from_rgb(0x11, 0x22, 0x33));
         assert_eq!(Palette::hex(palette.primary), "#112233");
         assert_eq!(palette.text, DESIGN.text);
+    }
+
+    #[test]
+    fn color_text_inputs_accept_hex_and_rgb_forms() {
+        let expected = Color32::from_rgb(0x58, 0x65, 0xF2);
+        assert_eq!(parse_hex("#5865F2"), Some(expected));
+        assert_eq!(parse_hex("5865f2"), Some(expected));
+        assert_eq!(parse_hex("#58 65F2"), None);
+        assert_eq!(parse_rgb("rgb(88, 101, 242)"), Some(expected));
+        assert_eq!(parse_rgb("88,101,242"), Some(expected));
+        assert_eq!(parse_rgb("RGB(88, 101, 242)"), Some(expected));
+        assert_eq!(parse_rgb("88, 101"), None);
+        assert_eq!(parse_rgb("88, 101, 300"), None);
+        assert_eq!(parse_rgb("88, 101, 242, 10"), None);
+        assert_eq!(rgb_text(expected), "rgb(88, 101, 242)");
     }
 
     #[test]

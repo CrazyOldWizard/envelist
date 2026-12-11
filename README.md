@@ -104,7 +104,9 @@ Hovering any row reveals its actions: restore (Archived), edit, and delete.
 - **Font** — any family installed on the machine, or the bundled Inter.
 - **Clock** — archived times use a 12-hour clock by default; choose 24-hour here.
 - **Colors** — every token in the theme can be overridden, with a live preview.
-  Unset tokens keep the design value, and **Reset colors** clears the overrides.
+  Each token has editable **hex** and **rgb** fields next to its swatch, so a
+  value can be typed as well as picked. Unset tokens keep the design value, and
+  **Reset colors** clears the overrides.
 - **Done** — sits at the bottom right of the window and closes Preferences.
 - **Stay on top** — keeps the window above other windows.
 - **Placement** — *Center on this screen*, plus automatic restore of the last

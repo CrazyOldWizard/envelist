@@ -14,6 +14,7 @@ struct NoteRow {
     id: String,
     text: String,
     meta: String,
+    tag: Option<crate::model::Tag>,
 }
 
 impl EnvelistApp {
@@ -40,6 +41,7 @@ impl EnvelistApp {
         let mut start = None;
         let mut ask_delete = None;
         let mut confirmed = None;
+        let mut tag_change = None;
         let mut cancelled = false;
         let mut saved = false;
         let mut abandoned = false;
@@ -88,8 +90,12 @@ impl EnvelistApp {
                                 delete: true,
                                 restore: false,
                             },
+                            tag: row.tag,
                         },
                     );
+                    if outcome.tag_clicked {
+                        tag_change = Some(row.id.clone());
+                    }
                     if outcome.hovered {
                         hovered = Some(row.id.clone());
                     }
@@ -123,6 +129,9 @@ impl EnvelistApp {
         if abandoned {
             self.cancel_edit();
         }
+        if let Some(id) = tag_change {
+            self.store.cycle_tag(&id);
+        }
 
         if self.editing.is_some() {
             self.text_focused = true;
@@ -148,6 +157,7 @@ impl EnvelistApp {
                 id: entry.id.clone(),
                 text: entry.text.clone(),
                 meta: time_fmt::relative(entry.created_at, now),
+                tag: entry.tag,
             })
             .collect()
     }

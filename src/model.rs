@@ -20,6 +20,29 @@ impl Kind {
     }
 }
 
+/// The fixed palette a row's dot cycles through. `None` on the entry means no
+/// color, so the cycle is none → red → yellow → green → blue → none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Tag {
+    Red,
+    Yellow,
+    Green,
+    Blue,
+}
+
+impl Tag {
+    /// The next color after this one; the last color wraps back to no color.
+    pub fn next(self) -> Option<Tag> {
+        match self {
+            Tag::Red => Some(Tag::Yellow),
+            Tag::Yellow => Some(Tag::Green),
+            Tag::Green => Some(Tag::Blue),
+            Tag::Blue => None,
+        }
+    }
+}
+
 /// One entry is one block of plain text. Archiving is derived from `done`; it
 /// is never stored separately.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -31,6 +54,9 @@ pub struct Entry {
     pub created_at: DateTime<Utc>,
     #[serde(default)]
     pub done_at: Option<DateTime<Utc>>,
+    /// A user-chosen color dot; absent from files written before tags existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tag: Option<Tag>,
 }
 
 impl Entry {
@@ -101,6 +127,7 @@ impl Store {
             done: false,
             created_at: Utc::now(),
             done_at: None,
+            tag: None,
         };
         let id = entry.id.clone();
         self.doc.entries.push(entry);
@@ -146,6 +173,20 @@ impl Store {
             return true;
         }
         false
+    }
+
+    /// Advances a row's color dot one step and reports the new color.
+    pub fn cycle_tag(&mut self, id: &str) -> Option<Tag> {
+        let mut next = None;
+        if let Some(entry) = self.find_mut(id) {
+            entry.tag = match entry.tag {
+                Some(tag) => tag.next(),
+                None => Some(Tag::Red),
+            };
+            next = entry.tag;
+        }
+        self.save();
+        next
     }
 
     pub fn remove(&mut self, id: &str) {
@@ -336,6 +377,52 @@ mod tests {
         assert!(!entry.is_archived());
 
         let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn tags_cycle_and_round_trip_through_disk() {
+        let path = scratch_path("tag");
+        let mut store = store_at(&path);
+        let id = store.add(Kind::Todo, "Tag me").unwrap();
+        assert_eq!(find(&store, &id).tag, None);
+
+        for expected in [Tag::Red, Tag::Yellow, Tag::Green, Tag::Blue] {
+            assert_eq!(store.cycle_tag(&id), Some(expected));
+            assert_eq!(find(&store, &id).tag, Some(expected));
+        }
+        assert_eq!(store.cycle_tag(&id), None);
+        assert_eq!(find(&store, &id).tag, None);
+
+        store.cycle_tag(&id);
+        let raw = fs::read_to_string(&path).unwrap();
+        assert!(raw.contains(r#""tag": "red""#));
+        let doc: Document = serde_json::from_str(&raw).unwrap();
+        assert_eq!(doc.entries[0].tag, Some(Tag::Red));
+
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn documents_without_a_tag_still_load_and_stay_unchanged() {
+        let raw = r#"{
+            "version": 1,
+            "entries": [{
+                "id": "a",
+                "text": "old entry",
+                "kind": "note",
+                "done": false,
+                "created_at": "2026-01-01T00:00:00Z",
+                "done_at": null
+            }]
+        }"#;
+        let doc: Document = serde_json::from_str(raw).unwrap();
+        assert_eq!(doc.entries[0].tag, None);
+
+        let entry = Entry {
+            tag: None,
+            ..doc.entries[0].clone()
+        };
+        assert!(!serde_json::to_string(&entry).unwrap().contains("tag"));
     }
 
     #[test]

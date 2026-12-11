@@ -51,6 +51,10 @@ The left rail is the only navigation; there are four routes.
 
 Long entries wrap and their row grows to fit, so nothing is ever cut off.
 
+Every row starts with a small color dot. Click it to cycle through
+none → red → yellow → green → blue → none; the color is saved with the entry,
+so it survives restarts and syncs nowhere.
+
 Every row can be **edited** (double-click it, or use the pencil that appears on
 hover) and **deleted** (the trash icon, confirmed inline in the row). Editing
 happens in place: `Enter` saves, `Esc` cancels, clicking away saves.
@@ -66,10 +70,12 @@ inverse of ticking.
 An entry is one block of plain text:
 
 ```
-id · text · kind: todo | note · done · created_at · done_at
+id · text · kind: todo | note · done · created_at · done_at · tag
 ```
 
-`done_at` is set when an entry is ticked and cleared on undo or restore.
+`done_at` is set when an entry is ticked and cleared on undo or restore. `tag`
+is `red`, `yellow`, `green` or `blue` when a color dot is set and omitted
+otherwise.
 
 ## Keyboard
 
@@ -152,7 +158,8 @@ The file is plain JSON, so it is easy to inspect, back up, or hand-edit:
       "kind": "todo",
       "done": false,
       "created_at": "2026-05-12T09:30:00Z",
-      "done_at": null
+      "done_at": null,
+      "tag": "red"
     }
   ]
 }

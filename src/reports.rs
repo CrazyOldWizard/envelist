@@ -328,6 +328,7 @@ mod tests {
             done: done_hours_ago.is_some(),
             created_at: (now - chrono::Duration::hours(created_hours_ago)).to_utc(),
             done_at: done_hours_ago.map(|hours| (now - chrono::Duration::hours(hours)).to_utc()),
+            tag: None,
         }
     }
 
@@ -340,6 +341,7 @@ mod tests {
             done: false,
             created_at: (now - chrono::Duration::hours(created_hours_ago)).to_utc(),
             done_at: None,
+            tag: None,
         }
     }
 

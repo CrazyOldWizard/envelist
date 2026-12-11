@@ -15,6 +15,7 @@ struct TodoRow {
     text: String,
     meta: String,
     done: bool,
+    tag: Option<crate::model::Tag>,
 }
 
 impl EnvelistApp {
@@ -50,6 +51,7 @@ impl EnvelistApp {
             let mut start = None;
             let mut ask_delete = None;
             let mut confirmed = None;
+            let mut tag_change = None;
             let mut cancelled = false;
             let mut saved = false;
             let mut abandoned = false;
@@ -98,8 +100,12 @@ impl EnvelistApp {
                                     delete: true,
                                     restore: false,
                                 },
+                                tag: row.tag,
                             },
                         );
+                        if outcome.tag_clicked {
+                            tag_change = Some(row.id.clone());
+                        }
                         if outcome.hovered {
                             hovered = Some(row.id.clone());
                         }
@@ -135,6 +141,9 @@ impl EnvelistApp {
             }
             if abandoned {
                 self.cancel_edit();
+            }
+            if let Some(id) = tag_change {
+                self.store.cycle_tag(&id);
             }
             if let Some(id) = ticked {
                 self.tick(&id);
@@ -182,6 +191,7 @@ impl EnvelistApp {
                     time_fmt::age(entry.created_at, now)
                 },
                 done: entry.done,
+                tag: entry.tag,
             })
             .collect()
     }

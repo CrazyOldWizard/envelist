@@ -14,6 +14,7 @@ use egui::{
 };
 
 use crate::components::{button, checkbox, icon::Icon, input};
+use crate::model::Tag;
 use crate::text::{self, Spec};
 use crate::theme::{self, space};
 
@@ -22,6 +23,10 @@ const ACTION_GAP: f32 = 4.0;
 const PAD_X: f32 = space::S12;
 const PAD_Y: f32 = space::S8;
 const BOX: f32 = theme::CHECKBOX;
+/// Hit area for the color dot at the start of every row.
+const TAG_BOX: f32 = 24.0;
+const TAG_GAP: f32 = 2.0;
+const TAG_DOT: f32 = 5.5;
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct RowActions {
@@ -71,6 +76,7 @@ pub struct RowSpec<'a> {
     pub done: bool,
     pub hover_fill: bool,
     pub actions: RowActions,
+    pub tag: Option<Tag>,
 }
 
 #[derive(Debug, Default)]
@@ -81,7 +87,18 @@ pub struct RowOutcome {
     pub edit: bool,
     pub delete: bool,
     pub restore: bool,
+    pub tag_clicked: bool,
     pub hovered: bool,
+}
+
+fn tag_color(tag: Tag) -> egui::Color32 {
+    let palette = theme::p();
+    match tag {
+        Tag::Red => palette.danger,
+        Tag::Yellow => palette.warning,
+        Tag::Green => palette.success,
+        Tag::Blue => palette.info,
+    }
 }
 
 fn text_spec(done: bool) -> Spec {
@@ -105,7 +122,8 @@ fn meta_spec() -> Spec {
 /// Width available to the text column in a row of `width`.
 pub fn text_width(ui: &Ui, width: f32, spec: &RowSpec<'_>) -> f32 {
     let meta = text::width(ui.painter(), &meta_spec(), spec.meta);
-    let reserved = PAD_X + BOX + space::S12 + meta + space::S8 + spec.actions.width();
+    let reserved =
+        PAD_X + TAG_BOX + TAG_GAP + BOX + space::S12 + meta + space::S8 + spec.actions.width();
     (width - reserved).max(80.0)
 }
 
@@ -140,17 +158,49 @@ pub fn display_row(
     let box_top = rect.top() + PAD_Y + (theme::body().line - BOX) / 2.0;
     let mut outcome = RowOutcome::default();
 
+    let tag_center = pos2(rect.left() + PAD_X + TAG_BOX / 2.0, box_top + BOX / 2.0);
+    let tag_hit = Rect::from_min_max(
+        pos2(rect.left(), rect.top()),
+        pos2(rect.left() + PAD_X + TAG_BOX, rect.bottom()),
+    );
+    let tag_response = ui.interact(
+        tag_hit,
+        ui.scope_id().with((id_salt, "tag")),
+        Sense::click(),
+    );
+    if tag_response.hovered() {
+        painter.circle_filled(tag_center, TAG_DOT + 4.0, theme::p().hover);
+    }
+    match spec.tag {
+        Some(tag) => painter.circle_filled(tag_center, TAG_DOT, tag_color(tag)),
+        None => painter.circle_stroke(
+            tag_center,
+            TAG_DOT,
+            Stroke::new(theme::ICON_STROKE, theme::p().text_subtle),
+        ),
+    };
+    outcome.tag_clicked = tag_response.clicked() && pointer_inside;
+    tag_response
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text("Cycle the color tag");
+
     if spec.checkbox {
-        let box_rect = Rect::from_min_size(pos2(rect.left() + PAD_X, box_top), vec2(BOX, BOX));
+        let box_rect = Rect::from_min_size(
+            pos2(rect.left() + PAD_X + TAG_BOX + TAG_GAP, box_top),
+            vec2(BOX, BOX),
+        );
         let hit = Rect::from_min_max(
-            pos2(rect.left(), rect.top()),
-            pos2(rect.left() + theme::MIN_TARGET, rect.bottom()),
+            pos2(rect.left() + PAD_X + TAG_BOX, rect.top()),
+            pos2(
+                rect.left() + PAD_X + TAG_BOX + theme::MIN_TARGET,
+                rect.bottom(),
+            ),
         );
         let response = checkbox::checkbox(ui, (id_salt, "checkbox"), box_rect, hit, spec.done);
         outcome.ticked = response.clicked() && pointer_inside;
     }
 
-    let text_x = rect.left() + PAD_X + BOX + space::S12;
+    let text_x = rect.left() + PAD_X + TAG_BOX + TAG_GAP + BOX + space::S12;
     let actions_w = spec.actions.width();
     let text_w = text_width(ui, width, &spec);
     let spec_text = text_spec(spec.done);
@@ -209,7 +259,8 @@ pub fn display_row(
         }
     }
 
-    let consumed = outcome.ticked || outcome.edit || outcome.delete || outcome.restore;
+    let consumed =
+        outcome.ticked || outcome.edit || outcome.delete || outcome.restore || outcome.tag_clicked;
     outcome.clicked = row.clicked() && !consumed;
     outcome.double_clicked = row.double_clicked() && !consumed;
     outcome.hovered = pointer_inside;
@@ -239,6 +290,7 @@ pub fn editing_row(
         done: false,
         hover_fill: false,
         actions: RowActions::default(),
+        tag: None,
     };
     // Grow with explicit new lines (Shift+Enter) as well as wrapped text, and
     // cap the field at six rows.

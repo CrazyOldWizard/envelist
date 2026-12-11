@@ -126,7 +126,8 @@ Preferences live in the OS config folder, separate from your entries:
 | macOS | `~/Library/Application Support/Envelist/settings.json` |
 
 It is plain JSON, so it can be copied between machines or deleted to go back to
-the defaults.
+the defaults. Unknown keys are preserved: a preference written by a newer build
+survives a save from an older one.
 
 On macOS the hints read `⌘` and `⌫`; the same bindings work on both platforms.
 
@@ -283,6 +284,11 @@ build never reads it.
 
 The workflow refuses a tag that does not match the Cargo version. Running it
 manually (`workflow_dispatch`) builds everything without creating a release.
+
+Every pull request runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
+formatting, clippy, the full test suite and a debug build. The suite includes a
+settings round-trip fixture, so a change that drops or rewrites a stored
+preference fails CI before it can reach a release.
 
 ## Licence
 

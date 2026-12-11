@@ -45,6 +45,10 @@ pub struct Settings {
     pub window: Option<WindowState>,
     /// Rail shows icons only when true.
     pub rail_collapsed: bool,
+    /// Keys this build does not know about. They are kept verbatim so saving
+    /// from an older build never drops a newer build's preferences.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
 }
 
 impl Default for Settings {
@@ -57,6 +61,7 @@ impl Default for Settings {
             always_on_top: false,
             window: None,
             rail_collapsed: false,
+            extra: BTreeMap::new(),
         }
     }
 }
@@ -238,6 +243,62 @@ fn primary_display() -> (f32, f32, f32, f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_stored_preference_survives_a_load_and_save_round_trip() {
+        let raw = r##"{
+            "font_family": "Cascadia Mono",
+            "body_size": 17.5,
+            "colors": {"background": "#112233", "primary": "#445566"},
+            "clock": "24h",
+            "always_on_top": true,
+            "window": {"x": 10.0, "y": 20.0, "w": 900.0, "h": 600.0},
+            "rail_collapsed": true
+        }"##;
+        let settings: Settings = serde_json::from_str(raw).unwrap();
+        assert_eq!(settings.font_family.as_deref(), Some("Cascadia Mono"));
+        assert_eq!(settings.body_size, 17.5);
+        assert_eq!(settings.colors["primary"], "#445566");
+        assert_eq!(settings.clock, Clock::TwentyFourHour);
+        assert!(settings.always_on_top);
+        assert!(settings.rail_collapsed);
+        assert_eq!(
+            settings.window,
+            Some(WindowState {
+                x: 10.0,
+                y: 20.0,
+                w: 900.0,
+                h: 600.0
+            })
+        );
+
+        let saved = serde_json::to_string(&settings).unwrap();
+        let reloaded: Settings = serde_json::from_str(&saved).unwrap();
+        assert_eq!(reloaded.font_family, settings.font_family);
+        assert_eq!(reloaded.body_size, settings.body_size);
+        assert_eq!(reloaded.colors, settings.colors);
+        assert_eq!(reloaded.clock, settings.clock);
+        assert_eq!(reloaded.always_on_top, settings.always_on_top);
+        assert_eq!(reloaded.window, settings.window);
+        assert_eq!(reloaded.rail_collapsed, settings.rail_collapsed);
+    }
+
+    #[test]
+    fn preferences_from_a_newer_build_are_not_dropped_when_saving() {
+        let raw = r##"{
+            "body_size": 16.0,
+            "future_palette": "solarized",
+            "future_nested": {"accent": "#00FF00"}
+        }"##;
+        let settings: Settings = serde_json::from_str(raw).unwrap();
+        assert_eq!(settings.body_size, 16.0);
+        assert_eq!(settings.extra.len(), 2);
+
+        let saved: serde_json::Value = serde_json::to_value(&settings).unwrap();
+        assert_eq!(saved["future_palette"], "solarized");
+        assert_eq!(saved["future_nested"]["accent"], "#00FF00");
+        assert_eq!(saved["body_size"], 16.0);
+    }
 
     #[test]
     fn missing_fields_fall_back_to_defaults() {

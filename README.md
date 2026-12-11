@@ -49,6 +49,10 @@ The left rail is the only navigation; there are four routes.
 - **Reports** — four counters over the last 7 days, 30 days or all time, a
   completed-per-day chart, and CSV export of the current report.
 
+`Ctrl+K` opens **Search** over the content area. It matches text across open
+todos, notes and the archive; click a result (or press `Enter` for the first) to
+jump to its list, and `Esc` closes it.
+
 Long entries wrap and their row grows to fit, so nothing is ever cut off.
 
 Every row starts with a small color dot. Click it to cycle through
@@ -89,7 +93,7 @@ otherwise.
 | `Ctrl+R` | Run the report — jumps to Reports and refreshes it |
 | `Ctrl+Shift+R` | Restore the hovered archived row |
 | `Backspace` | Ask to delete the hovered archived row |
-| `Ctrl+K` | Search — reserved; the search screen is not built yet |
+| `Ctrl+K` | Search every entry; `Enter` opens the first match, `Esc` closes |
 
 Hovering any row reveals its actions: restore (Archived), edit, and delete.
 
@@ -269,8 +273,6 @@ build never reads it.
 
 ## Not included
 
-- The `Ctrl+K` search screen. The shortcut is specified in the design but the
-  screen is not.
 - Empty states for Notes and Reports (only Todo and Archived are designed).
 - Installers (Inno Setup, `.dmg`, `.deb`) and code signing.
 - Mobile layouts. The window is resizable down to 720×480; below that the four

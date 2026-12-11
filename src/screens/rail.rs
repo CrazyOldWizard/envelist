@@ -117,6 +117,7 @@ impl EnvelistApp {
         );
         if gear.clicked() {
             self.show_preferences = !self.show_preferences;
+            self.show_search = false;
         }
         gear.on_hover_text("Preferences");
 

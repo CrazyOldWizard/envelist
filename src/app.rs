@@ -71,6 +71,9 @@ pub struct EnvelistApp {
 
     pub settings: Settings,
     pub show_preferences: bool,
+    pub show_search: bool,
+    pub focus_search_field: bool,
+    pub search_query: String,
     pub settings_dirty: bool,
     pub last_settings_save: Instant,
     pub theme_dirty: bool,
@@ -103,6 +106,9 @@ impl EnvelistApp {
             text_focused: false,
             settings: Settings::load(),
             show_preferences: false,
+            show_search: false,
+            focus_search_field: false,
+            search_query: String::new(),
             settings_dirty: false,
             last_settings_save: Instant::now(),
             theme_dirty: true,
@@ -200,7 +206,7 @@ impl EnvelistApp {
         }
     }
 
-    fn navigate(&mut self, route: Route) {
+    pub(crate) fn navigate(&mut self, route: Route) {
         if self.route != route {
             self.route = route;
             self.composer.clear();
@@ -210,6 +216,7 @@ impl EnvelistApp {
             self.confirming = None;
             self.hovered_row = None;
         }
+        self.show_search = false;
     }
 
     pub(crate) fn start_edit(&mut self, id: &str, text: &str) {
@@ -346,14 +353,8 @@ impl EnvelistApp {
     }
 
     fn shortcuts(&mut self, ctx: &Context) {
-        if self.show_preferences {
-            if ctx.input(|i| i.key_pressed(Key::Escape)) {
-                self.show_preferences = false;
-            }
-            return;
-        }
         let typing = self.text_focused;
-        let (primary, shift, z, n, r, backspace) = ctx.input(|i| {
+        let (primary, shift, z, n, r, backspace, k, escape) = ctx.input(|i| {
             (
                 i.modifiers.ctrl || i.modifiers.command,
                 i.modifiers.shift,
@@ -361,8 +362,27 @@ impl EnvelistApp {
                 i.key_pressed(Key::N),
                 i.key_pressed(Key::R),
                 i.key_pressed(Key::Backspace),
+                i.key_pressed(Key::K),
+                i.key_pressed(Key::Escape),
             )
         });
+
+        if primary && k {
+            self.toggle_search();
+            return;
+        }
+        if self.show_search {
+            if escape {
+                self.show_search = false;
+            }
+            return;
+        }
+        if self.show_preferences {
+            if escape {
+                self.show_preferences = false;
+            }
+            return;
+        }
 
         if primary && shift && r {
             self.restore_hovered();
@@ -383,7 +403,6 @@ impl EnvelistApp {
         {
             self.request_delete(&id);
         }
-        // `Ctrl+K` stays a stub: the search screen is not designed.
     }
 
     pub(crate) fn open_todos(&self) -> usize {
@@ -514,7 +533,9 @@ impl eframe::App for EnvelistApp {
             self.navigate(route);
         }
 
-        if self.show_preferences {
+        if self.show_search {
+            crate::screens::search::screen(self, ui, content);
+        } else if self.show_preferences {
             crate::screens::preferences::screen(self, ui, content);
         } else {
             match self.route {

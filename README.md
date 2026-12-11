@@ -112,7 +112,8 @@ Hovering any row reveals its actions: restore (Archived), edit, and delete.
   Each token has editable **hex** and **rgb** fields next to its swatch, so a
   value can be typed as well as picked. Unset tokens keep the design value, and
   **Reset colors** clears the overrides.
-- **Done** — sits at the bottom right of the window and closes Preferences.
+- **Done** — sits at the bottom right of the window and closes Preferences. The
+  running version is shown at the very bottom of the page, just before it.
 - **Stay on top** — keeps the window above other windows.
 - **Placement** — *Center on this screen*, plus automatic restore of the last
   size and position.

@@ -3,7 +3,7 @@
 //! It uses the same topbar, padding, divider and scroll well as the four lists,
 //! so it reads as part of the app rather than a floating dialog.
 
-use egui::{Align, Color32, Layout, Rect, RichText, ScrollArea, Sense, Ui, pos2, vec2};
+use egui::{Align, Align2, Color32, Layout, Rect, RichText, ScrollArea, Sense, Ui, pos2, vec2};
 
 use crate::app::EnvelistApp;
 use crate::components::button::{self, ButtonStyle};
@@ -476,7 +476,8 @@ fn footer(app: &mut EnvelistApp, ui: &mut Ui) {
     });
 }
 
-/// Done is fixed at the bottom right, outside the scrolling body.
+/// Done is fixed at the bottom right, outside the scrolling body; the running
+/// version sits at the very bottom just before it.
 fn done_button(app: &mut EnvelistApp, ui: &mut Ui, content: Rect) {
     let label = "Done";
     let width = button::hugging_width(ui, label, ButtonStyle::Secondary);
@@ -487,6 +488,24 @@ fn done_button(app: &mut EnvelistApp, ui: &mut Ui, content: Rect) {
         ),
         vec2(width, theme::FIELD_H),
     );
+
+    let version = format!("Envelist v{}", crate::update::current_version());
+    let spec = crate::text::Spec::new(
+        theme::regular(theme::summary()),
+        theme::summary().line,
+        theme::p().text_subtle,
+    );
+    crate::text::draw(
+        ui.painter(),
+        Rect::from_min_max(
+            pos2(rect.left() - 240.0 - space::S16, rect.top()),
+            pos2(rect.left() - space::S16, rect.bottom()),
+        ),
+        Align2::RIGHT_CENTER,
+        &spec,
+        &version,
+    );
+
     if button::button(
         ui,
         "preferences-done",

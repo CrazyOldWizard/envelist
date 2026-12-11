@@ -154,15 +154,16 @@ impl EnvelistApp {
             self.text_focused = true;
         }
 
-        chrome::bottom_hint(
-            ui,
-            content,
-            &format!(
-                "Enter saves · {} undo tick · double-click to edit",
-                crate::platform::shortcut("Z")
-            ),
-            self.store.last_error(),
-        );
+        let hint = if self.copied_recently() {
+            "Copied to clipboard".to_owned()
+        } else {
+            format!(
+                "Enter saves · {} undo tick · {} copies hovered · double-click to edit",
+                crate::platform::shortcut("Z"),
+                crate::platform::shortcut("C")
+            )
+        };
+        chrome::bottom_hint(ui, content, &hint, self.store.last_error());
     }
 
     fn todo_rows(&self, now: DateTime<Utc>) -> Vec<TodoRow> {

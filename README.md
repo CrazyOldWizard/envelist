@@ -92,6 +92,7 @@ otherwise.
 | `Ctrl+N` | New note — jumps to Notes and focuses the composer |
 | `Ctrl+R` | Run the report — jumps to Reports and refreshes it |
 | `Ctrl+Shift+R` | Restore the hovered archived row |
+| `Ctrl+C` | Copy the text of the todo you are hovering over |
 | `Backspace` | Ask to delete the hovered archived row |
 | `Ctrl+K` | Search every entry; `Enter` opens the first match, `Esc` closes |
 

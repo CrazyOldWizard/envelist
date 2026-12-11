@@ -16,6 +16,8 @@ use crate::theme;
 const LINGER: Duration = Duration::from_millis(600);
 /// How long `Ctrl+Z` can restore a tick.
 const UNDO_WINDOW: Duration = Duration::from_secs(5);
+/// How long the "copied" hint stays in the bottom bar.
+const COPIED_LINGER: Duration = Duration::from_secs(2);
 /// Preferences are written this long after the last change.
 const SAVE_DEBOUNCE: Duration = Duration::from_millis(600);
 
@@ -59,6 +61,7 @@ pub struct EnvelistApp {
     pub tick_linger: Option<TickLinger>,
     pub last_tick: Option<LastTick>,
     pub hovered_row: Option<String>,
+    pub copied_at: Option<Instant>,
     pub editing: Option<EditState>,
     pub confirming: Option<String>,
     pub archived_query: String,
@@ -97,6 +100,7 @@ impl EnvelistApp {
             tick_linger: None,
             last_tick: None,
             hovered_row: None,
+            copied_at: None,
             editing: None,
             confirming: None,
             archived_query: String::new(),
@@ -317,6 +321,23 @@ impl EnvelistApp {
         self.last_tick = None;
     }
 
+    /// Copies the hovered todo's text to the system clipboard.
+    fn copy_hovered(&mut self, ctx: &Context) {
+        let Some(id) = self.hovered_row.as_deref() else {
+            return;
+        };
+        let Some(entry) = self.store.entries().iter().find(|entry| entry.id == id) else {
+            return;
+        };
+        ctx.copy_text(entry.text.clone());
+        self.copied_at = Some(Instant::now());
+    }
+
+    pub(crate) fn copied_recently(&self) -> bool {
+        self.copied_at
+            .is_some_and(|at| at.elapsed() < COPIED_LINGER)
+    }
+
     fn restore_hovered(&mut self) {
         if self.route != Route::Archived {
             return;
@@ -343,6 +364,13 @@ impl EnvelistApp {
         if let Some(linger) = &self.tick_linger {
             ctx.request_repaint_after(linger.until.saturating_duration_since(now));
         }
+        if let Some(at) = self.copied_at {
+            if at.elapsed() >= COPIED_LINGER {
+                self.copied_at = None;
+            } else {
+                ctx.request_repaint_after(COPIED_LINGER.saturating_sub(at.elapsed()));
+            }
+        }
         if self
             .last_tick
             .as_ref()
@@ -354,7 +382,7 @@ impl EnvelistApp {
 
     fn shortcuts(&mut self, ctx: &Context) {
         let typing = self.text_focused;
-        let (primary, shift, z, n, r, backspace, k, escape) = ctx.input(|i| {
+        let (primary, shift, z, n, r, backspace, k, escape, c) = ctx.input(|i| {
             (
                 i.modifiers.ctrl || i.modifiers.command,
                 i.modifiers.shift,
@@ -364,6 +392,7 @@ impl EnvelistApp {
                 i.key_pressed(Key::Backspace),
                 i.key_pressed(Key::K),
                 i.key_pressed(Key::Escape),
+                i.key_pressed(Key::C),
             )
         });
 
@@ -395,6 +424,9 @@ impl EnvelistApp {
         }
         if primary && !shift && z && !typing {
             self.undo_tick();
+        }
+        if primary && c && !typing && self.route == Route::Todo {
+            self.copy_hovered(ctx);
         }
         if backspace
             && !typing
